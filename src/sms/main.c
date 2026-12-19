@@ -92,6 +92,13 @@ static void set_ink(unsigned int a) { ink = a; }
 static unsigned char grid[256];             /* 16x16 colour indices (0..15) */
 static unsigned char tbuf[32];              /* one packed 4bpp tile         */
 
+#if defined(UR_SMS_TITLE) && !defined(UR_GG)
+/* The title picture overwrites the board tiles in VRAM. Building them again
+ * takes seconds on the Z80, so load_quad() keeps a RAM copy to reload from. */
+#define BOARD_TILES (TILE_GEYE + 4 - TILE_CELL)
+static unsigned char board_cache[BOARD_TILES * 32];
+#endif
+
 /* Pack the 8x8 region of `grid` at (sx,sy) into a planar 4bpp tile and load it. */
 static void load_quad(unsigned char sx, unsigned char sy, unsigned int tno)
 {
@@ -107,6 +114,12 @@ static void load_quad(unsigned char sx, unsigned char sy, unsigned int tno)
             tbuf[(r << 2) + p] = (unsigned char)byte;
         }
     load_tiles(tbuf, tno, 1, 4);
+#if defined(UR_SMS_TITLE) && !defined(UR_GG)
+    if (tno >= TILE_CELL && tno < TILE_CELL + BOARD_TILES) {
+        unsigned char *d = &board_cache[(tno - TILE_CELL) << 5];
+        for (r = 0; r < 32; r++) d[r] = tbuf[r];
+    }
+#endif
 }
 /* Load the whole 16x16 grid as four consecutive tiles (TL, TR, BL, BR). */
 static void load_cell16(unsigned int first)
@@ -697,6 +710,65 @@ static void play_hymn(void)
     snd_silence();
 }
 
+/* ---- title picture (PixelLab ziggurat, see art/title/SOURCES.md) -------- *
+ * tools/title-art.py makes title.h: a full-screen picture as ~330 tiles from
+ * tile 0 up, with its own bank-0 palette. SMS background tiles have no
+ * transparent colour, so title text is drawn as fresh tiles after the picture:
+ * each glyph is recoloured to sit on the sky band of its row (title_rowbg).
+ * Leaving the title reloads the font, the bank-0 palette and the board tiles
+ * (from board_cache: rebuilding them takes seconds). SMS only: the Game Gear's 160x144 window would crop it. */
+#if defined(UR_SMS_TITLE) && !defined(UR_GG)
+#include "title.h"
+/* recoloured glyph tiles fill VRAM from the picture up to the name table (448) */
+#define TTXT_MAX (448 - TITLE_NTILES > 112 ? 112 : 448 - TITLE_NTILES)
+static unsigned char ttxt_key[TTXT_MAX][3];
+static unsigned char ttxt_n;
+
+static unsigned int title_glyph(char ch, unsigned char fg, unsigned char bg)
+{
+    unsigned char i, r, p, b;
+    const unsigned char *g;
+    for (i = 0; i < ttxt_n; i++)
+        if (ttxt_key[i][0] == (unsigned char)ch && ttxt_key[i][1] == fg && ttxt_key[i][2] == bg)
+            return TITLE_NTILES + i;
+    if (ttxt_n == TTXT_MAX) return TITLE_NTILES;     /* full: reuse the first */
+    g = &font8[((unsigned char)ch - 0x20) << 3];
+    for (r = 0; r < 8; r++) {
+        b = g[r];
+        for (p = 0; p < 4; p++)
+            tbuf[(r << 2) + p] = (unsigned char)((((fg >> p) & 1) ? b : 0) |
+                                                 (((bg >> p) & 1) ? (unsigned char)~b : 0));
+    }
+    load_tiles(tbuf, TITLE_NTILES + ttxt_n, 1, 4);
+    ttxt_key[ttxt_n][0] = (unsigned char)ch;
+    ttxt_key[ttxt_n][1] = fg;
+    ttxt_key[ttxt_n][2] = bg;
+    return TITLE_NTILES + ttxt_n++;
+}
+static void title_str(unsigned char x, unsigned char y, const char *s, unsigned char fg)
+{
+    unsigned char bg = title_rowbg[y];
+    if (bg == 0xFF) bg = 0;                          /* not a solid row: sky */
+    while (*s) put_tile(x++, y, title_glyph(*s++, fg, bg));
+}
+static void title_picture(void)
+{
+    ttxt_n = 0;
+    load_palette((unsigned char *)title_pal, 0, 16);
+    load_tiles((unsigned char *)title_tiles, 0, TITLE_NTILES, 4);
+    set_bkg_map((unsigned int *)title_map, 0, 0, 32, 24);
+}
+static void title_picture_off(void)          /* put back what the picture used */
+{
+    display_off();
+    load_palette((unsigned char *)palette0, 0, 16);
+    load_tiles(font8, 0, FONT8_COUNT, 1);
+    load_tiles(board_cache, TILE_CELL, BOARD_TILES, 4);
+    screen_clear();
+    display_on();
+}
+#endif
+
 /* ---- title / menu ------------------------------------------------------ */
 static bool title_menu(void)         /* returns ai1 (true = vs computer) */
 {
@@ -704,6 +776,25 @@ static bool title_menu(void)         /* returns ai1 (true = vs computer) */
     int k;
 
     display_off();
+#if defined(UR_SMS_TITLE) && !defined(UR_GG)
+    /* the logo is part of the picture (tools/title-logo.py); the menu sits on
+     * plain orange sky band (rows 8-10), just above the ziggurat's top */
+    title_picture();
+    title_str(11, 8, "Two Players", TITLE_C_WHITE);
+    title_str(11, 10, "Vs Computer", TITLE_C_WHITE);
+    display_on();
+    play_hymn();
+    for (;;) {
+        title_str(9, 8, sel == 0 ? ">" : " ", TITLE_C_WHITE);
+        title_str(9, 10, sel == 1 ? ">" : " ", TITLE_C_WHITE);
+        k = wait_press();
+        if (k & JOY_UP)   sel = 0;
+        if (k & JOY_DOWN) sel = 1;
+        if (k & (JOY_FIREA | JOY_FIREB)) break;
+    }
+    title_picture_off();             /* font, board tiles, palette back */
+    return sel == 1;
+#endif
     screen_clear();
     set_ink(INK_GOLD);
     put_str(TITLE_X, TITLE_Y, "THE ROYAL GAME OF UR");

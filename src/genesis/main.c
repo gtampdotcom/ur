@@ -689,6 +689,34 @@ static void play_hymn(void)
     snd_silence();
 }
 
+/* ---- title picture (PixelLab ziggurat, see art/title/SOURCES.md) -------- *
+ * tools/title-art.py makes title.h: ~800 tiles on plane B using palette lines
+ * PAL2, PAL3 and PAL1 (colours 0..14; PAL1's 15 stays the gold text ink). The
+ * text stays on plane A, whose index-0 pixels are transparent, so it floats
+ * over the sky. Leaving the title clears plane B and restores PAL1 for the
+ * token sprites. Without title.h the plain text title is drawn as before. */
+#ifdef UR_GENESIS_TITLE
+#include "title.h"
+#define T_TITLE  (TILE_USER_INDEX + 46)   /* first picture tile, after T_GEYE */
+static void title_picture(void)
+{
+    u16 x, y;
+    const u16 *m = title_map;
+    PAL_setPalette(PAL2, title_pal2, CPU);
+    PAL_setPalette(PAL3, title_pal3, CPU);
+    PAL_setColors(16, title_pal1, 15, CPU);
+    VDP_loadTileData(title_tiles, T_TITLE, TITLE_NTILES, CPU);
+    for (y = 0; y < 28; y++)
+        for (x = 0; x < 40; x++, m++)
+            VDP_setTileMapXY(BG_B, *m + T_TITLE, x, y);
+}
+static void title_picture_off(void)
+{
+    VDP_clearPlane(BG_B, TRUE);
+    PAL_setPalette(PAL1, pal_spr, CPU);
+}
+#endif
+
 /* ---- title / menu ------------------------------------------------------ */
 static bool title_menu(void)             /* returns TRUE = vs computer */
 {
@@ -700,6 +728,18 @@ static bool title_menu(void)             /* returns TRUE = vs computer */
     screen_clear();
     VDP_clearPlane(BG_B, TRUE);
     board_shown = FALSE;                 /* next plat_draw recarves the board */
+#ifdef UR_GENESIS_TITLE
+    /* the logo is part of the picture (tools/title-logo.py); text goes in
+     * the dusk sky below it, over the ziggurat picture */
+    title_picture();
+    set_ink(INK_WHITE);
+    put_str(8, 8, "Mesopotamia - c.2600 BCE");
+    put_str(15, 10, "Two Players");
+    put_str(15, 12, "Vs Computer");
+    put_str(6, 14, "D-pad: choose  A/B/C: start");
+#  define MENU_A_Y 10
+#  define MENU_B_Y 12
+#else
     set_ink(INK_GOLD);
     put_str(TITLE_X, TITLE_Y, "THE ROYAL GAME OF UR");
     set_ink(INK_WHITE);
@@ -710,16 +750,27 @@ static bool title_menu(void)             /* returns TRUE = vs computer */
     put_str(15, 12, "Vs Computer");
     put_str(8, 20, "D-pad to choose");
     put_str(8, 21, "A / B / C to start");
+#  define MENU_A_Y 10
+#  define MENU_B_Y 12
+#endif
     VDP_setEnable(TRUE);
     play_hymn();                         /* title on screen first, then music */
     for (;;) {
-        put_ch(13, 10, sel == 0 ? '>' : ' ');
-        put_ch(13, 12, sel == 1 ? '>' : ' ');
+        set_ink(INK_GOLD);
+        put_ch(13, MENU_A_Y, sel == 0 ? '>' : ' ');
+        put_ch(13, MENU_B_Y, sel == 1 ? '>' : ' ');
+        set_ink(INK_WHITE);
         k = wait_press();
         if (k & BUTTON_UP)   sel = 0;
         if (k & BUTTON_DOWN) sel = 1;
         if (k & BTN_FIRE) break;
     }
+#ifdef UR_GENESIS_TITLE
+    VDP_setEnable(FALSE);
+    screen_clear();
+    title_picture_off();
+    VDP_setEnable(TRUE);
+#endif
     return sel == 1;
 }
 

@@ -83,6 +83,22 @@ Pipeline in `main.c`:
   white font tiles render **gold** (the title + rosettes) without a second font copy.
   The disc tokens get true cream/red from their own colour indices (2/3) in bank 0.
 
+## Title picture (`-DUR_SMS_TITLE`, SMS only)
+
+`src/sms/title.h` (from `art/title/`, via `tools/title-logo.py` + `tools/title-art.py`;
+see `art/title/SOURCES.md`) is a full-screen PixelLab ziggurat with the logo
+stamped on: 13 colours in its own bank-0 palette, and 407 tiles from tile 0 up,
+which overwrites the font and board tiles while the title is shown.
+- SMS background tiles have no transparent colour, so the menu text is made of
+  **fresh tiles**. `title_glyph()` recolours a font8 glyph onto the sky band of
+  its row (`title_rowbg[]`), into the 41 tiles left before the name table at 448.
+- Leaving the title reloads the font, the bank-0 palette and the board tiles.
+  The board tiles come from `board_cache`, a 1.5 KB RAM copy kept by
+  `load_quad()` at boot: rebuilding them procedurally took ~5 s of black screen.
+- **ROM is nearly full**: the title data is ~14.5 KB, leaving ~700 bytes of the
+  32 KB cart. Delete `title.h` to fall back to the text title.
+- Not on the Game Gear (`UR_GG`): its 160x144 window would crop the picture.
+
 ## Game Gear layout (`-DUR_GG`)
 
 The Game Gear uses the **same VDP, palette, tiles, tokens and animation** — the only

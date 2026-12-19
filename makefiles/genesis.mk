@@ -19,7 +19,9 @@ GEN_CC      := $(M68KELF_BIN)/m68k-elf-gcc
 GEN_OBJCOPY := $(M68KELF_BIN)/m68k-elf-objcopy
 
 # SGDK's release flags (makefile.gen), minus its project include layout.
-GEN_FLAGS   := -DSGDK_GCC -DUR_GENESIS -m68000 -Wall -Wextra -Wno-shift-negative-value \
+# Title picture (art/title -> tools/title-art.py -> src/genesis/title.h), if present.
+GEN_TITLE   := $(wildcard $(SRC_DIR)/genesis/title.h)
+GEN_FLAGS   := -DSGDK_GCC -DUR_GENESIS $(if $(GEN_TITLE),-DUR_GENESIS_TITLE) -m68000 -Wall -Wextra -Wno-shift-negative-value \
                -Wno-main -Wno-unused-parameter -fno-builtin -fms-extensions \
                -ffunction-sections -fdata-sections \
                -I$(GDK)/inc -I$(GDK)/res -I$(SRC_DIR)/genesis $(COMMON_INC) \

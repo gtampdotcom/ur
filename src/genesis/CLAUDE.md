@@ -22,8 +22,13 @@
 > Parent context: [`/CLAUDE.md`](../../CLAUDE.md). This layer implements the
 > `plat_*` contract from [`src/common`](../common/CLAUDE.md) via the shared
 > controller (`ur_game.c`). Art is **procedural** (the SMS 16×16 colour-grid
-> builders, repacked for the Genesis's linear 4bpp tiles) — no image files, no
-> rescomp resources anywhere in the build.
+> builders, repacked for the Genesis's linear 4bpp tiles), and no rescomp
+> resources are used anywhere in the build. The one exception is the **title
+> picture**: a PixelLab ziggurat with a stamped logo, converted by
+> `tools/title-art.py` into `title.h` (about 860 tiles on plane B, using palette
+> lines PAL2, PAL3 and PAL1 colours 0-14; PAL1 is restored for the sprites on
+> exit). The text stays on plane A over it. See `art/title/SOURCES.md`; without
+> `title.h` the plain text title is built.
 
 ## Hardware / SGDK usage
 

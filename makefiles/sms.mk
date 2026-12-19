@@ -8,7 +8,10 @@
 # sms_clib and the Mode-4 CRT; we just fix the palette + enable the display in C.
 # Output: build/sms/ur.sms. Uses $(ZCC) + exported ZCCCFG from adam.mk.
 SMS_OUT     := $(BUILD_DIR)/sms
-SMS_FLAGS   := +sms -DUR_SMS -I$(SRC_DIR)/sms $(COMMON_INC)
+# Title picture (art/title -> tools/title-art.py -> src/sms/title.h): the SMS
+# build shows it when the header exists, else the plain text title.
+SMS_TITLE   := $(wildcard $(SRC_DIR)/sms/title.h)
+SMS_FLAGS   := +sms -DUR_SMS $(if $(SMS_TITLE),-DUR_SMS_TITLE) -I$(SRC_DIR)/sms $(COMMON_INC)
 SMS_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/sms/*.c)
 
 .PHONY: sms
