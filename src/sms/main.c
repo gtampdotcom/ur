@@ -718,7 +718,9 @@ static void play_hymn(void)
 /* ---- title picture (PixelLab ziggurat, see art/title/SOURCES.md) -------- *
  * tools/title-art.py makes title.h (SMS, 256x192) and title_gg.h (Game Gear,
  * 160x144 in 12-bit colour): a full-screen picture with the logo stamped on,
- * as tiles from tile 0 up with its own bank-0 palette. SMS background tiles
+ * as tiles from tile 0 up with its own bank-0 palette. The data itself lives
+ * in ROM bank 2 (title.asm / title_gg.asm), paged in at 0x8000 by
+ * title_picture() and left there while the menu reads it. SMS background tiles
  * have no transparent colour, so each menu letter is a fresh tile: a copy of
  * the picture tile under it with the glyph (and a dark shadow) painted over.
  * Leaving the title reloads the font, the bank-0 palette and the board tiles
@@ -783,6 +785,7 @@ static void title_str(unsigned char x, unsigned char y, const char *s, unsigned 
 static void title_picture(void)
 {
     ttxt_n = 0;
+    *(volatile unsigned char *)0xFFFF = TITLE_BANK;  /* mapper slot 2 (0x8000) */
 #ifdef UR_GG
     load_palette_gamegear((unsigned int *)title_pal, 0, 16);
 #else

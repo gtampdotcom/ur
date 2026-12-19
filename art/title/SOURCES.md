@@ -24,4 +24,5 @@ the header exists).
 | `font-atlas.png` | logo letters | `080b20b1-0f41-4f6c-9431-91785085e2cf` | `create_font`, 16px Bold slab-serif ("Ur Royal Gold"); black glyphs, coloured by title-logo.py. |
 
 With the logo the SMS picture is 13 colours and 407 tiles, leaving 41 tiles for
-the menu letters; the SMS ROM has under 300 bytes free.
+the menu letters. On SMS/GG the picture data sits in ROM bank 2 (title.asm /
+title_gg.asm, written next to the header), so the ROMs are banked and padded to 64 KB.

@@ -10,7 +10,8 @@
 SMS_OUT     := $(BUILD_DIR)/sms
 # Title pictures (art/title -> tools/title-art.py -> src/sms/title.h for the SMS,
 # title_gg.h for the Game Gear): each build shows its picture when the header
-# exists, else the plain text title.
+# exists, else the plain text title. The picture data is title.asm/title_gg.asm
+# in section BANK_02, so the ROM grows past 32 KB into a mapped bank 2.
 SMS_TITLE   := $(wildcard $(SRC_DIR)/sms/title.h)
 GG_TITLE    := $(wildcard $(SRC_DIR)/sms/title_gg.h)
 SMS_FLAGS   := +sms -DUR_SMS $(if $(SMS_TITLE),-DUR_SMS_TITLE) -I$(SRC_DIR)/sms $(COMMON_INC)
@@ -18,14 +19,16 @@ SMS_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/sms/*.c)
 
 .PHONY: sms
 sms: | $(SMS_OUT) ## Build the Sega Master System ROM (z88dk +sms, SMSlib)
-	$(ZCC) $(SMS_FLAGS) $(SMS_SOURCES) -o $(SMS_OUT)/ur -create-app
+	$(ZCC) $(SMS_FLAGS) $(SMS_SOURCES) $(if $(SMS_TITLE),$(SRC_DIR)/sms/title.asm) -o $(SMS_OUT)/ur -create-app
+	@[ $$(stat -c %s $(SMS_OUT)/ur.sms) -le 32768 ] || truncate -s 64K $(SMS_OUT)/ur.sms  # banked: pad to a standard size
 	@echo "[sms] built $(SMS_OUT)/ur.sms — run in MAME (sms driver) / Emulicious"
 
 # Game Gear: same SMS-family VDP + code, but only a 160x144 (20x18-tile) centre
 # window is visible, so -DUR_GG selects a compacted layout (src/sms/main.c).
 .PHONY: gamegear
 gamegear: | $(SMS_OUT) ## Build the Game Gear ROM (same code, gamegear subtype)
-	$(ZCC) $(SMS_FLAGS) -subtype=gamegear -DUR_GG $(if $(GG_TITLE),-DUR_GG_TITLE) $(SMS_SOURCES) -o $(SMS_OUT)/ur-gg -create-app
+	$(ZCC) $(SMS_FLAGS) -subtype=gamegear -DUR_GG $(if $(GG_TITLE),-DUR_GG_TITLE) $(SMS_SOURCES) $(if $(GG_TITLE),$(SRC_DIR)/sms/title_gg.asm) -o $(SMS_OUT)/ur-gg -create-app
+	@[ $$(stat -c %s $(SMS_OUT)/ur-gg.gg) -le 32768 ] || truncate -s 64K $(SMS_OUT)/ur-gg.gg  # banked: pad to a standard size
 	@echo "[gamegear] built $(SMS_OUT)/ur-gg.gg — run in MAME (gamegear driver)"
 
 $(SMS_OUT):

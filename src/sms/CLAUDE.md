@@ -99,8 +99,14 @@ with its own bank-0 palette, overwriting the font and board tiles while shown.
 - Leaving the title reloads the font, the bank-0 palette and the board tiles.
   The board tiles come from `board_cache`, a 1.5 KB RAM copy kept by
   `load_quad()` at boot: rebuilding them procedurally took ~5 s of black screen.
-- **SMS ROM is nearly full**: the title data is ~14.5 KB, leaving <300 bytes of
-  the 32 KB cart. Delete `title.h` to fall back to the text title.
+- **Banked ROM:** the picture data is `title.asm` / `title_gg.asm` (also written
+  by title-art.py) in section `BANK_02`, i.e. ROM bank 2 seen at `0x8000` through
+  Sega mapper slot 2. `title_picture()` writes `TITLE_BANK` to `0xFFFF` and leaves
+  it there while the menu reads tiles. That makes the ROM 48 KB, which
+  `makefiles/sms.mk` pads to 64 KB, and leaves ~14.8 KB free in the fixed 32 KB
+  for code. More data can go in `BANK_03`+ (each 16 KB, all at `0x8000`): only
+  one is visible at a time, so switch `0xFFFF` before reading it. Delete
+  `title.h` to fall back to the text title and a 32 KB ROM.
 
 ## Game Gear layout (`-DUR_GG`)
 
