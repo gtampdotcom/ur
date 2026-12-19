@@ -4,11 +4,16 @@
 
   tools/title-logo.py sms     art/title/sms.png     build/title-sms.png
   tools/title-logo.py genesis art/title/genesis.png build/title-genesis.png
+  tools/title-logo.py gg      art/title/gg.png      build/title-gg.png
 
 Letters come from art/title/font-atlas.png (a PixelLab create_font atlas: 8x10
 cells of 16px, black glyphs on transparent, in the order of ORDER below), so
 the spelling is exact. Each letter gets a gold gradient, a dark outline and a
-drop shadow in colours the console can show. "UR" is drawn at twice the size.
+drop shadow in colours the console can show. "UR" is drawn three times the
+size under the small line; on the Game Gear's 160px screen the small line is
+split ("THE ROYAL" / "GAME OF") and stacked beside a double-size "UR".
+gg: the picture is first cut to 16 colours minus the logo's, in 12-bit colour,
+so that picture + logo fit the Game Gear's 16-colour background palette.
 The result then goes through tools/title-art.py like any title picture.
 """
 import sys
@@ -23,10 +28,13 @@ STYLE = {
                     outline=(85, 0, 0), shadow=(0, 0, 0)),
     "genesis": dict(ramp=[(252, 252, 180), (252, 216, 108), (252, 180, 36), (216, 144, 36), (144, 72, 0)],
                     outline=(72, 0, 0), shadow=(0, 0, 0)),
+    "gg":      dict(ramp=[(255, 255, 187), (255, 204, 68), (221, 136, 17), (153, 68, 0)],
+                    outline=(68, 0, 0), shadow=(0, 0, 0)),
 }
 LAYOUT = {           # (top y of the small line, gap, centre x)
     "sms": (3, 2, 128),
     "genesis": (4, 3, 160),
+    "gg": (4, 2, 80),
 }
 
 def glyphs(path):
@@ -81,6 +89,23 @@ def main():
     g = glyphs("art/title/font-atlas.png")
     im = Image.open(src).convert("RGB")
     top, gap, cx = LAYOUT[tgt]
+    if tgt == "gg":
+        st = STYLE[tgt]
+        logo = set(st["ramp"]) | {st["outline"], st["shadow"]}
+        q = im.quantize(colors=16 - len(logo), method=Image.Quantize.MEDIANCUT,
+                        dither=Image.Dither.NONE).convert("RGB")
+        im = q.point(lambda v: (v + 8) // 17 * 17)          # 12-bit: 16 levels
+        l1, l2 = mask_for("THE ROYAL", g), mask_for("GAME OF", g)
+        big = mask_for("UR", g, scale=2, track=1)
+        w = max(len(l1[0]), len(l2[0])) + 6 + len(big[0])
+        x0 = cx - w // 2
+        stamp(im, l1, x0, top, st)
+        stamp(im, l2, x0 + (len(l1[0]) - len(l2[0])) // 2, top + len(l1) + gap + 1, st)
+        stamp(im, big, x0 + w - len(big[0]), top + 1, st)
+        im.save(dst)
+        print("%s: logo %dx%d, bottom y=%d, %d colours" % (dst, w, len(big), top + 1 + len(big) + 3,
+              len(im.getcolors(1 << 24))))
+        return
     small = mask_for("THE ROYAL GAME OF", g)
     big = mask_for("UR", g, scale=3, track=1)
     stamp(im, small, cx - len(small[0]) // 2, top, STYLE[tgt])

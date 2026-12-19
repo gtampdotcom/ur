@@ -83,21 +83,24 @@ Pipeline in `main.c`:
   white font tiles render **gold** (the title + rosettes) without a second font copy.
   The disc tokens get true cream/red from their own colour indices (2/3) in bank 0.
 
-## Title picture (`-DUR_SMS_TITLE`, SMS only)
+## Title picture (`-DUR_SMS_TITLE` / `-DUR_GG_TITLE`)
 
-`src/sms/title.h` (from `art/title/`, via `tools/title-logo.py` + `tools/title-art.py`;
-see `art/title/SOURCES.md`) is a full-screen PixelLab ziggurat with the logo
-stamped on: 13 colours in its own bank-0 palette, and 407 tiles from tile 0 up,
-which overwrites the font and board tiles while the title is shown.
-- SMS background tiles have no transparent colour, so the menu text is made of
-  **fresh tiles**. `title_glyph()` recolours a font8 glyph onto the sky band of
-  its row (`title_rowbg[]`), into the 41 tiles left before the name table at 448.
+`src/sms/title.h` (SMS, 256x192) and `src/sms/title_gg.h` (Game Gear, 160x144 in
+12-bit colour, loaded with `load_palette_gamegear`) come from `art/title/` via
+`tools/title-logo.py` + `tools/title-art.py`; see `art/title/SOURCES.md`. Each is
+a full-screen PixelLab ziggurat with the logo stamped on, as tiles from tile 0 up
+with its own bank-0 palette, overwriting the font and board tiles while shown.
+`UR_TITLE_PIC` is set when the build has its header.
+- SMS background tiles have no transparent colour, so each menu letter is a
+  **fresh tile**: `title_ch()` copies the picture tile under it (honouring the
+  map's flip bits) and paints the font8 glyph plus a dark shadow over it. ' '
+  puts the picture tile back. Letter tiles go between the picture and the name
+  table at 448 (41 free on the SMS, 126 on the GG).
 - Leaving the title reloads the font, the bank-0 palette and the board tiles.
   The board tiles come from `board_cache`, a 1.5 KB RAM copy kept by
   `load_quad()` at boot: rebuilding them procedurally took ~5 s of black screen.
-- **ROM is nearly full**: the title data is ~14.5 KB, leaving ~700 bytes of the
-  32 KB cart. Delete `title.h` to fall back to the text title.
-- Not on the Game Gear (`UR_GG`): its 160x144 window would crop the picture.
+- **SMS ROM is nearly full**: the title data is ~14.5 KB, leaving <300 bytes of
+  the 32 KB cart. Delete `title.h` to fall back to the text title.
 
 ## Game Gear layout (`-DUR_GG`)
 
