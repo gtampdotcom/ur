@@ -290,25 +290,19 @@ static void greenify(void)
     }
 }
 
-/* Sandstone: staggered 32x16 blocks with dark mortar joints, a light top/left
- * edge and sparse grain. Builds quadrant (qx,qy) of the 32x32 repeat into grid. */
+/* The PixelLab sandstone (art/board/sandstone.png -> sand.h): 2-bit colour
+ * roles, mapped here to palette indices. */
+#include "sand.h"
+static const unsigned char sand_role[4] = { C_SAND, C_DGOLD, C_SHELL, C_SH };
 static void build_sand(unsigned char qx, unsigned char qy)
 {
-    unsigned char x, y, X, Y, xx, yy, v;
-    unsigned int h;
+    unsigned char x, y, X, Y;
     for (y = 0; y < 16; y++)
         for (x = 0; x < 16; x++) {
             X = (unsigned char)((qx << 4) + x);
             Y = (unsigned char)((qy << 4) + y);
-            yy = Y & 15;
-            xx = (unsigned char)((X + ((Y & 16) ? 16 : 0)) & 31);
-            h = (unsigned int)(X * 37u + Y * 91u + X * Y) % 23u;
-            if (yy == 15 || xx == 31)    v = C_DGOLD;      /* mortar joint */
-            else if (yy == 0 || xx == 0) v = C_SHELL;      /* lit edge     */
-            else if (h == 0)             v = C_DGOLD;      /* grain        */
-            else if (h == 7)             v = C_SHELL;
-            else                         v = C_SAND;
-            grid[(y << 4) + x] = v;
+            grid[(y << 4) + x] = sand_role[(sand_px[((unsigned int)Y << 3) + (X >> 2)]
+                                            >> ((3 - (X & 3)) << 1)) & 3];
         }
 }
 static void load_sand(void)

@@ -58,7 +58,9 @@ enum {
     C_DGOLD,        /* 9 - dark gold           */
     C_GREEN2,       /* 10 - highlight cell face (green)  */
     C_GRNHI,        /* 11 - highlight bevel highlight    */
-    C_GRNSH         /* 12 - highlight bevel shadow       */
+    C_GRNSH,        /* 12 - highlight bevel shadow       */
+    C_SAND,         /* 13 - sandstone (the slab under the board) */
+    C_SANDDK        /* 14 - sandstone mortar joints      */
 };
 static const u16 pal_board[16] = {
     RGB24_TO_VDPCOLOR(0x102040),    /* 0  field: deep lapis backdrop */
@@ -74,7 +76,8 @@ static const u16 pal_board[16] = {
     RGB24_TO_VDPCOLOR(0x30A048),    /* 10 green face: move-dest tint */
     RGB24_TO_VDPCOLOR(0x80D890),    /* 11 green bevel highlight      */
     RGB24_TO_VDPCOLOR(0x104820),    /* 12 green bevel shadow         */
-    0, 0,
+    RGB24_TO_VDPCOLOR(0xD8A868),    /* 13 sandstone                  */
+    RGB24_TO_VDPCOLOR(0x805030),    /* 14 sandstone mortar           */
     RGB24_TO_VDPCOLOR(0xF8F8F8)     /* 15 text ink: WHITE            */
 };
 /* sprite/gold-ink palette: token colours for the gliding piece + gold at 15 */
@@ -112,6 +115,11 @@ static const u16 pal_spr[16] = {
 #define T_GROSE  (TILE_USER_INDEX + 34)   /* 4: green-tinted rosette  */
 #define T_GDOTS  (TILE_USER_INDEX + 38)   /* 4: green-tinted quincunx */
 #define T_GEYE   (TILE_USER_INDEX + 42)   /* 4: green-tinted eye      */
+/* 16: the 32x32 sandstone repeat under the board (4x4 tiles). The title picture
+ * reuses this VRAM, so title_picture_off() reloads it. */
+#define T_SAND   (TILE_USER_INDEX + 46)
+#define SAND_Y0  10     /* sandstone rows: one tile of margin round the board */
+#define SAND_Y1  18
 
 static u16 ink = INK_WHITE;         /* current text ink (a palette line) */
 static void set_ink(u16 p) { ink = p; }
@@ -135,6 +143,28 @@ static void load_quad(u16 sx, u16 sy, u16 tno)
     }
     VDP_loadTileData(tbuf, tno, 1, CPU);
 }
+/* The PixelLab sandstone (art/board/sandstone.png -> sand.h): 2-bit colour
+ * roles mapped to palette indices, one 16x16 quadrant at a time. */
+#include "sand.h"
+static const u8 sand_role[4] = { C_SAND, C_SANDDK, C_SHELL, C_SH };
+static void load_sand(void)
+{
+    u8 q, x, y, X, Y;
+    u16 t;
+    for (q = 0; q < 4; q++) {
+        for (y = 0; y < 16; y++)
+            for (x = 0; x < 16; x++) {
+                X = (u8)(((q & 1) << 4) + x);
+                Y = (u8)(((q >> 1) << 4) + y);
+                grid[(y << 4) + x] = sand_role[(sand_px[((u16)Y << 3) + (X >> 2)]
+                                                >> ((3 - (X & 3)) << 1)) & 3];
+            }
+        t = (u16)(T_SAND + ((q >> 1) << 3) + ((q & 1) << 1));
+        load_quad(0, 0, t);     load_quad(8, 0, (u16)(t + 1));
+        load_quad(0, 8, (u16)(t + 4)); load_quad(8, 8, (u16)(t + 5));
+    }
+}
+
 /* Load the 16x16 grid as four tiles in BG order (TL, TR, BL, BR). */
 static void load_cell16(u16 first)
 {
@@ -437,6 +467,7 @@ static void video_init(void)
     build_rosette(); greenify(); load_cell16(T_GROSE);
     build_dots();    greenify(); load_cell16(T_GDOTS);
     build_eye();     greenify(); load_cell16(T_GEYE);
+    load_sand();
 
     sprite_park();
 }
@@ -467,6 +498,11 @@ void plat_draw(uint8_t roll, const char *msg)
 
     if (!board_shown) {
         VDP_clearPlane(BG_B, TRUE);
+        /* the sandstone slab the board rests on (text rows stay lapis) */
+        for (row = SAND_Y0; row < SAND_Y1; row++)
+            for (col = 0; col < 40; col++)
+                VDP_setTileMapXY(BG_B, TILE_ATTR_FULL(PAL0, FALSE, FALSE, FALSE,
+                                 T_SAND + ((row & 3) << 2) + (col & 3)), col, row);
         /* carved, inlaid cells (skip the H-shape cut-aways): gold rosettes at
          * the 5 rosette squares, bullseye eyes down the shared lane, five-dot
          * quincunx on the private lanes. */
@@ -714,6 +750,7 @@ static void title_picture_off(void)
 {
     VDP_clearPlane(BG_B, TRUE);
     PAL_setPalette(PAL1, pal_spr, CPU);
+    load_sand();                         /* the picture overwrote its tiles */
 }
 #endif
 

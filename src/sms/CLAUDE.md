@@ -112,10 +112,12 @@ with its own bank-0 palette, overwriting the font and board tiles while shown.
 
 The board sits on a band of sandstone (rows `SAND_Y0..SAND_Y1-1`: 7–14 on the
 SMS, 3–9 on the GG) for contrast; all text stays on the lapis rows above and
-below it, so readability is unchanged. `build_sand()` draws staggered 32×16
-blocks in `C_SAND` (palette 13, SMS 0x1B) with `C_SHELL`/`C_DGOLD` edges and
-grain into 16 tiles at `TILE_SAND`, cached in `board_cache` with the board
-tiles. `plat_draw` calls `sand_rows()` right after `screen_clear()`.
+below it, so readability is unchanged. The texture is a PixelLab 32×32
+sandstone (`art/board/sandstone.png`, see `art/board/SOURCES.md`) turned by
+`tools/sand-art.py` into `sand.h`: 2-bit colour roles that `build_sand()` maps
+to palette indices (`C_SAND` = palette 13, SMS 0x1B; mortar = `C_DGOLD`). It
+fills 16 tiles at `TILE_SAND`, cached in `board_cache` with the board tiles.
+`plat_draw` calls `sand_rows()` right after `screen_clear()`.
 
 ## Game Gear layout (`-DUR_GG`)
 
