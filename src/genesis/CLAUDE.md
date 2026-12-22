@@ -45,12 +45,14 @@
   font draws glyphs with **colour index 15**, so `VDP_setTextPalette(PAL0|PAL1)`
   is the white/gold ink switch (the Genesis twin of the SMS `BKG_ATTR_SPRPAL`
   trick).
-- **Sandstone slab:** plane B rows `SAND_Y0..SAND_Y1-1` (10–17) are filled with
-  the 32×32 PixelLab sandstone (`art/board/sandstone.png` → `tools/sand-art.py`
-  → `sand.h`, shared with the SMS) before the board cells go on top; PAL0 13/14
-  are its stone and mortar colours. Trays and text stay on the lapis rows. Its
-  16 tiles at `T_SAND` share VRAM with the title picture, so
-  `title_picture_off()` reloads them.
+- **Sandstone slab:** plane B rows `SAND_Y0..SAND_Y1-1` (6–27, everything
+  below the lapis header) are filled with the 32×32 PixelLab sandstone
+  (`art/board/sandstone.png` → `tools/sand-art.py` → `sand.h`, shared with the
+  SMS) before the board cells go on top; PAL0 13/14 are its stone and a soft
+  mortar colour. Text on the stone (tray labels, move list, message) uses
+  `INK_SAND` = PAL2, whose index 15 is a dark umber ink; set it back to
+  `INK_WHITE` afterwards. The title picture borrows PAL2 and the sand tiles'
+  VRAM (`T_SAND`), so `title_picture_off()` reloads both.
 
 ## Gotchas (all hit during bring-up)
 

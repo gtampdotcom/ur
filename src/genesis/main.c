@@ -77,7 +77,7 @@ static const u16 pal_board[16] = {
     RGB24_TO_VDPCOLOR(0x80D890),    /* 11 green bevel highlight      */
     RGB24_TO_VDPCOLOR(0x104820),    /* 12 green bevel shadow         */
     RGB24_TO_VDPCOLOR(0xD8A868),    /* 13 sandstone                  */
-    RGB24_TO_VDPCOLOR(0x805030),    /* 14 sandstone mortar           */
+    RGB24_TO_VDPCOLOR(0xB88450),    /* 14 sandstone mortar (soft, so text reads) */
     RGB24_TO_VDPCOLOR(0xF8F8F8)     /* 15 text ink: WHITE            */
 };
 /* sprite/gold-ink palette: token colours for the gliding piece + gold at 15 */
@@ -97,6 +97,13 @@ static const u16 pal_spr[16] = {
 
 #define INK_WHITE PAL0
 #define INK_GOLD  PAL1
+#define INK_SAND  PAL2      /* dark ink for text sitting on the sandstone */
+/* PAL2 in play: only index 15 is used, as the dark text ink (the title picture
+ * borrows PAL2 while it is up, so title_picture_off() reloads this). */
+static const u16 pal_ink2[16] = {
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    RGB24_TO_VDPCOLOR(0x200800)     /* 15 text ink: dark umber */
+};
 
 /* tile allocation (from TILE_USER_INDEX; the SGDK font lives at TILE_FONT_INDEX).
  * Each board cell is 16x16 = 4 tiles. */
@@ -118,8 +125,8 @@ static const u16 pal_spr[16] = {
 /* 16: the 32x32 sandstone repeat under the board (4x4 tiles). The title picture
  * reuses this VRAM, so title_picture_off() reloads it. */
 #define T_SAND   (TILE_USER_INDEX + 46)
-#define SAND_Y0  10     /* sandstone rows: one tile of margin round the board */
-#define SAND_Y1  18
+#define SAND_Y0  6      /* sandstone: everything below the lapis header */
+#define SAND_Y1  28
 
 static u16 ink = INK_WHITE;         /* current text ink (a palette line) */
 static void set_ink(u16 p) { ink = p; }
@@ -448,6 +455,7 @@ static void video_init(void)
 
     PAL_setPalette(PAL0, pal_board, CPU);
     PAL_setPalette(PAL1, pal_spr, CPU);
+    PAL_setPalette(PAL2, pal_ink2, CPU);
 
     /* procedurally build + load the board art */
     grid_carved();   load_cell16(T_CELL);
@@ -535,7 +543,9 @@ void plat_draw(uint8_t roll, const char *msg)
                 put_cell(BG_A, cellx(cc), celly(rr), pl ? T_TOKD : T_TOKL);
         }
 
-    /* trays: Light above the board, Dark below; waiting (left) + home (right) */
+    /* trays: Light above the board, Dark below; waiting (left) + home (right).
+     * Everything from here down sits on the sandstone: dark ink. */
+    set_ink(INK_SAND);
     put_str(LBL_X, LTRAY_Y, "Light");
     draw_tray(TRAY_WX, LTRAY_Y, count_at(0, UR_POS_START), T_TRYL);
     draw_tray(TRAY_HX, LTRAY_Y, ur_score(&ur_g, 0),        T_TRYL);
@@ -544,6 +554,7 @@ void plat_draw(uint8_t roll, const char *msg)
     draw_tray(TRAY_HX, DTRAY_Y, ur_score(&ur_g, 1),        T_TRYD);
 
     if (msg) put_str(MSG_X, MSG_Y, msg);
+    set_ink(INK_WHITE);
     VDP_setEnable(TRUE);
 }
 
@@ -646,6 +657,7 @@ int8_t plat_choose_move(uint8_t player, uint8_t roll)
         }
     }
 
+    set_ink(INK_SAND);                  /* list + prompt sit on the sandstone */
     put_str(MSG_X, MSG_Y, "U/D pick   A/B/C go");
     sel = 0;
     for (;;) {
@@ -666,6 +678,7 @@ int8_t plat_choose_move(uint8_t player, uint8_t roll)
         if (k & BUTTON_DOWN) sel = (u8)((sel + 1) % nsrc);
         if (k & BTN_FIRE) break;
     }
+    set_ink(INK_WHITE);
 
     pos = srcs[sel];
     for (i = 0; i < count; i++)
@@ -750,6 +763,7 @@ static void title_picture_off(void)
 {
     VDP_clearPlane(BG_B, TRUE);
     PAL_setPalette(PAL1, pal_spr, CPU);
+    PAL_setPalette(PAL2, pal_ink2, CPU);
     load_sand();                         /* the picture overwrote its tiles */
 }
 #endif
