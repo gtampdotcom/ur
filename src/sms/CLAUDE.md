@@ -108,6 +108,15 @@ with its own bank-0 palette, overwriting the font and board tiles while shown.
   one is visible at a time, so switch `0xFFFF` before reading it. Delete
   `title.h` to fall back to the text title and a 32 KB ROM.
 
+## Sandstone slab behind the board
+
+The board sits on a band of sandstone (rows `SAND_Y0..SAND_Y1-1`: 7–14 on the
+SMS, 3–9 on the GG) for contrast; all text stays on the lapis rows above and
+below it, so readability is unchanged. `build_sand()` draws staggered 32×16
+blocks in `C_SAND` (palette 13, SMS 0x1B) with `C_SHELL`/`C_DGOLD` edges and
+grain into 16 tiles at `TILE_SAND`, cached in `board_cache` with the board
+tiles. `plat_draw` calls `sand_rows()` right after `screen_clear()`.
+
 ## Game Gear layout (`-DUR_GG`)
 
 The Game Gear uses the **same VDP, palette, tiles, tokens and animation** — the only

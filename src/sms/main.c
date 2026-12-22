@@ -43,11 +43,13 @@ enum {
     C_DGOLD,        /* 9 - dark gold           */
     C_GREEN2,       /* 10 - highlight cell face (green)  */
     C_GRNHI,        /* 11 - highlight bevel highlight    */
-    C_GRNSH         /* 12 - highlight bevel shadow       */
+    C_GRNSH,        /* 12 - highlight bevel shadow       */
+    C_SAND          /* 13 - sandstone (the slab under the board) */
 };
 static const unsigned char palette0[16] = {
     0x10, 0x3F, 0x20, 0x35, 0x00, 0x0B, 0x2F, 0x03, 0x15, 0x06,
-    0x0C, 0x0E, 0x04, 0,0,0   /* [10..12] = green face / hi / shadow: move-dest tint */
+    0x0C, 0x0E, 0x04,         /* [10..12] = green face / hi / shadow: move-dest tint */
+    0x1B, 0,0                 /* [13] = sandstone; its light/dark are SHELL/DGOLD */
 };
 /* CRAM 16..31: doubles as the BG "bank 1" (index 0 = field backdrop, index 1 =
  * gold for INK_GOLD title text) AND the sprite palette for the gliding tokens.
@@ -78,6 +80,8 @@ enum { S_GOLD = 1, S_SHELL, S_LAPIS, S_HI, S_SH, S_GREY, S_WHITE };
 #define TILE_GROSE (FONT8_COUNT + 34)      /* 4: green-tinted rosette */
 #define TILE_GDOTS (FONT8_COUNT + 38)      /* 4: green-tinted quincunx */
 #define TILE_GEYE  (FONT8_COUNT + 42)      /* 4: green-tinted eye */
+/* sandstone slab behind the board: a 32x32 block pattern = 4x4 tiles */
+#define TILE_SAND  (FONT8_COUNT + 46)      /* 16 */
 
 /* SMS VDP R1: bit6 = display enable, bit7 = (legacy, kept set); no frame IRQ. */
 #define display_on()   vdp_set_reg(0x01, 0xC0)
@@ -100,7 +104,7 @@ static unsigned char tbuf[32];              /* one packed 4bpp tile         */
 #ifdef UR_TITLE_PIC
 /* The title picture overwrites the board tiles in VRAM. Building them again
  * takes seconds on the Z80, so load_quad() keeps a RAM copy to reload from. */
-#define BOARD_TILES (TILE_GEYE + 4 - TILE_CELL)
+#define BOARD_TILES (TILE_SAND + 16 - TILE_CELL)
 static unsigned char board_cache[BOARD_TILES * 32];
 #endif
 
@@ -286,6 +290,49 @@ static void greenify(void)
     }
 }
 
+/* Sandstone: staggered 32x16 blocks with dark mortar joints, a light top/left
+ * edge and sparse grain. Builds quadrant (qx,qy) of the 32x32 repeat into grid. */
+static void build_sand(unsigned char qx, unsigned char qy)
+{
+    unsigned char x, y, X, Y, xx, yy, v;
+    unsigned int h;
+    for (y = 0; y < 16; y++)
+        for (x = 0; x < 16; x++) {
+            X = (unsigned char)((qx << 4) + x);
+            Y = (unsigned char)((qy << 4) + y);
+            yy = Y & 15;
+            xx = (unsigned char)((X + ((Y & 16) ? 16 : 0)) & 31);
+            h = (unsigned int)(X * 37u + Y * 91u + X * Y) % 23u;
+            if (yy == 15 || xx == 31)    v = C_DGOLD;      /* mortar joint */
+            else if (yy == 0 || xx == 0) v = C_SHELL;      /* lit edge     */
+            else if (h == 0)             v = C_DGOLD;      /* grain        */
+            else if (h == 7)             v = C_SHELL;
+            else                         v = C_SAND;
+            grid[(y << 4) + x] = v;
+        }
+}
+static void load_sand(void)
+{
+    unsigned char q;
+    for (q = 0; q < 4; q++) {               /* quadrant q -> 2x2 of the 4x4 tiles */
+        build_sand((unsigned char)(q & 1), (unsigned char)(q >> 1));
+        load_quad(0, 0, TILE_SAND + ((q >> 1) << 3) + ((q & 1) << 1));
+        load_quad(8, 0, TILE_SAND + ((q >> 1) << 3) + ((q & 1) << 1) + 1);
+        load_quad(0, 8, TILE_SAND + ((q >> 1) << 3) + ((q & 1) << 1) + 4);
+        load_quad(8, 8, TILE_SAND + ((q >> 1) << 3) + ((q & 1) << 1) + 5);
+    }
+}
+/* fill tile rows y0..y1-1 with the sandstone repeat */
+static void sand_rows(unsigned char y0, unsigned char y1)
+{
+    unsigned int w[32];
+    unsigned char x;
+    for (; y0 < y1; y0++) {
+        for (x = 0; x < 32; x++) w[x] = TILE_SAND + ((y0 & 3) << 2) + (x & 3);
+        set_bkg_map(w, 0, y0, 32, 1);
+    }
+}
+
 static void video_init(void)
 {
     clear_vram();
@@ -310,6 +357,7 @@ static void video_init(void)
     build_rosette(); greenify(); load_cell16(TILE_GROSE);   /* green-tinted highlight cells */
     build_dots();    greenify(); load_cell16(TILE_GDOTS);
     build_eye();     greenify(); load_cell16(TILE_GEYE);
+    load_sand();
 
     vdp_set_reg(0x07, C_FIELD);                          /* backdrop = field  */
     sprites_off();
@@ -407,6 +455,8 @@ static int wait_press(void)
 #  define LBL_X 0
 #  define LBL_L "L"
 #  define LBL_D "D"
+#  define SAND_Y0 3     /* sandstone slab: rows 3..9, text panels above/below */
+#  define SAND_Y1 10
 #else                   /* SMS: full 32x24 screen */
 #  define BX 8          /* board origin: cols 8..23, rows 8..13 */
 #  define BY 8
@@ -427,6 +477,8 @@ static int wait_press(void)
 #  define LBL_X 2
 #  define LBL_L "Light"
 #  define LBL_D "Dark"
+#  define SAND_Y0 7     /* sandstone slab: rows 7..14, text panels above/below */
+#  define SAND_Y1 15
 #endif
 static unsigned char cellx(unsigned char col) { return (unsigned char)(BX + (col << 1)); }
 static unsigned char celly(unsigned char row) { return (unsigned char)(BY + (row << 1)); }
@@ -476,6 +528,7 @@ void plat_draw(unsigned char roll, const char *msg)
     display_off();          /* blank during the full redraw -> no tearing */
     sprites_off();
     screen_clear();
+    sand_rows(SAND_Y0, SAND_Y1);   /* the board sits on sandstone; text stays on lapis */
 
     set_ink(INK_GOLD);
     put_str(TITLE_X, TITLE_Y, "THE ROYAL GAME OF UR");
