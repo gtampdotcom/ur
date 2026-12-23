@@ -85,6 +85,25 @@ Implements the `plat_*` interface for the Apple II family (II+, IIe, IIc, IIgs).
 > Parent context: [`/CLAUDE.md`](../../CLAUDE.md). Networking model:
 > [`src/net/CLAUDE.md`](../net/CLAUDE.md).
 
+## Title splash (`TITLE.SYSTEM` + `UR.PIC`)
+
+With `art/title/apple2.png` present, `make apple2` also builds
+**`TITLE.SYSTEM`** ([`title_loader.s`](title_loader.s), ~300 bytes, `ca65`/`ld65 -t
+none` at `$2000`) and **`UR.PIC`** (`tools/apple2-title.py`: the PixelLab ziggurat
++ logo as a 16 KB double-hi-res page-2 image, AUX half then MAIN half), and puts
+both on `ur.po` and on the boot disk **ahead of `UR.SYSTEM`**, so ProDOS boots the
+splash first. On a 128K machine (`MACHID` says so: enhanced //e, //c, IIgs) it
+reads the AUX half into main `$4000`, copies it to aux with the ROM's **AUXMOVE**
+(`$C311`), reads the MAIN half, shows DHGR page 2 full screen until a key or ~8 s,
+then clears the text page, prints `LOADING...` and runs a small chain loader
+copied to `$0300` that reads `UR.SYSTEM` to `$2000` and jumps there. Without
+128K or `UR.PIC` it goes straight to the game. So the lo-res, DHGR and online
+builds all get the splash with **no change to the game binaries** (the game still
+plays the hymn on its own menu). `apple2-bootdisk.sh` adds `UR.SYSTEM` before the
+picture: the 140K ProDOS 4.0.2 disk has no room for the 29 KB DHGR game *and* the
+picture, so that disk warns and boots without the splash. MAME's palette shows the
+DHGR yellow (the sand) as lime; it's warmer on real composite.
+
 ## Hardware notes
 
 - **CPU:** 6502 @ ~1.02 MHz (slower than the Atari — mind performance).

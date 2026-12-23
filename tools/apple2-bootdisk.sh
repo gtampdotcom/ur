@@ -41,7 +41,21 @@ ac -l "$OUT" | awk '$2=="SYS" && $1 ~ /\.SYSTEM$/ {print $1}' | while read -r f;
     ac -d "$OUT" "$f" || true
 done
 
+# Optional title splash (TITLE_SYS / TITLE_PIC, from makefiles/apple2.mk): added
+# BEFORE UR.SYSTEM so it takes the first free directory entry and ProDOS boots it;
+# it shows UR.PIC, then loads and runs UR.SYSTEM itself.
+# The game goes on before the 16 KB picture, so a small disk that can't hold
+# both still boots: without UR.PIC the loader just runs the game.
+title=
+if [ -n "${TITLE_SYS:-}" ] && [ -f "$TITLE_SYS" ] && [ -n "${TITLE_PIC:-}" ] && [ -f "$TITLE_PIC" ]; then
+    title=1
+    ac -p "$OUT" TITLE.SYSTEM sys 0x2000 < "$TITLE_SYS"
+fi
 ac -p "$OUT" UR.SYSTEM sys 0x2000 < "$SYS"
+if [ -n "$title" ] && ! ac -p "$OUT" UR.PIC bin 0x4000 < "$TITLE_PIC"; then
+    echo "  WARNING: no room for UR.PIC (the title picture) on this disk; it boots"
+    echo "  straight into the game. Use a ProDOS disk with ~17 KB more free space."
+fi
 
 echo "=== $OUT ==="
 ac -l "$OUT"

@@ -6,6 +6,10 @@
 # Uses $(ZCC) + the exported ZCCCFG from adam.mk (include after it). No FujiNet.
 GB_OUT     := $(BUILD_DIR)/gb
 GB_FLAGS   := +gb -DUR_GB -I$(SRC_DIR)/gb -I$(SRC_DIR)/sms $(COMMON_INC)
+# The PixelLab title splash (tools/gb-title.py -> src/gb/title_pic.h).
+ifneq ($(wildcard $(SRC_DIR)/gb/title_pic.h),)
+GB_FLAGS   += -DUR_GB_TITLE
+endif
 GB_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/gb/*.c)
 
 .PHONY: gb

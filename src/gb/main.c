@@ -597,12 +597,52 @@ static bool title_menu(void)
     return sel == 1;
 }
 
+#ifdef UR_GB_TITLE
+/* ---- title splash: the PixelLab ziggurat (art/title/SOURCES.md) ------------- *
+ * Shown once at boot while the hymn plays (any button skips it), then the menu.
+ * tools/gb-title.py makes title_pic.h: <= 256 shared tiles, a 20x18 map and, for
+ * the GBC, 8 palettes chosen per tile through the VRAM bank-1 attribute map. In
+ * each palette the colours run lightest first, so a DMG shows the same tiles
+ * in greys with BGP = 0xE4. Afterwards the attribute map goes back to palette 0
+ * and video_init() reloads the board's tiles and palette. */
+#include "title_pic.h"
+static void title_rows(const uint8_t *src)
+{
+    uint8_t y;
+    for (y = 0; y < 18; y++) set_bkg_tiles(0, y, 20, 1, (unsigned char *)(src + y * 20));
+}
+static void title_splash(void)
+{
+    static const uint8_t zero[20] = { 0 };
+    uint8_t y;
+    DISPLAY_OFF;
+    if (_cpu == CGB_TYPE) set_bkg_palette(0, 8, (uint16_t *)title_pal);
+    else                  rBGP = 0xE4;                  /* 0 white .. 3 black */
+    set_bkg_data(0, TITLE_NTILES, (unsigned char *)title_tiles);
+    title_rows(title_map);
+    if (_cpu == CGB_TYPE) { VBK_REG = 1; title_rows(title_attr); VBK_REG = 0; }
+    SHOW_BKG;
+    DISPLAY_ON;
+    play_hymn();                       /* once; any button skips */
+    DISPLAY_OFF;
+    if (_cpu == CGB_TYPE) {            /* every tile back to palette 0 */
+        VBK_REG = 1;
+        for (y = 0; y < 18; y++) set_bkg_tiles(0, y, 20, 1, (unsigned char *)zero);
+        VBK_REG = 0;
+    }
+    video_init();                      /* the board's tiles + palette again */
+}
+#endif
+
 void main(void)
 {
     uint8_t vs_ai, winner;
 
     video_init();
     gb_sound_init();
+#ifdef UR_GB_TITLE
+    title_splash();                    /* the picture + hymn, once at boot */
+#endif
 
     for (;;) {
         vs_ai = title_menu() ? 1 : 0;      /* plays the hymn + gathers entropy */

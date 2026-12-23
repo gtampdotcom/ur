@@ -58,6 +58,12 @@ endif
 AC ?= $(firstword $(wildcard $(LIB_DIR)/AppleCommander*.jar) \
                   $(wildcard tools/AppleCommander*.jar))
 
+# Title splash (optional): with art/title/apple2.png present, also build
+# TITLE.SYSTEM (src/apple2/title_loader.s — shows the DHGR picture on a 128K
+# machine, then loads UR.SYSTEM) + UR.PIC (tools/apple2-title.py), and put both
+# on the disks ahead of UR.SYSTEM so ProDOS boots the splash first.
+APPLE2_TITLE := $(wildcard art/title/apple2.png)
+
 .PHONY: apple2
 apple2: $(APPLE2_DEPS) | $(APPLE2_OUT) ## Build the Apple II target (SYSTEM binary + .po if AppleCommander present)
 ifeq ($(strip $(wildcard $(SRC_DIR)/apple2/*.c)),)
@@ -69,11 +75,20 @@ else
 	# remaining image starts with the crt0 ($2000) entry (LDX #$FF / TXS / ...).
 	tail -c +59 $(APPLE2_OUT)/$(APPLE2_PRG).exe > $(APPLE2_OUT)/$(APPLE2_PRG).system
 	@echo "[apple2] built $(APPLE2_OUT)/$(APPLE2_PRG).system (ProDOS SYSTEM image, entry \$$2000)"
+ifneq ($(APPLE2_TITLE),)
+	ca65 -o $(APPLE2_OUT)/title_loader.o $(SRC_DIR)/apple2/title_loader.s
+	ld65 -t none -S 0x2000 -o $(APPLE2_OUT)/title.system $(APPLE2_OUT)/title_loader.o
+	python3 -I tools/apple2-title.py $(APPLE2_TITLE) $(APPLE2_OUT)/ur.pic
+endif
 ifeq ($(strip $(AC)),)
 	@echo "[apple2] (no AppleCommander jar -> skipping .po; set AC=path/to/AppleCommander.jar)"
 else
 	@rm -f $(APPLE2_OUT)/$(APPLE2_PRG).po
 	java -jar $(AC) -pro140 $(APPLE2_OUT)/$(APPLE2_PRG).po UR >/dev/null
+ifneq ($(APPLE2_TITLE),)
+	java -jar $(AC) -p $(APPLE2_OUT)/$(APPLE2_PRG).po TITLE.SYSTEM sys 0x2000 < $(APPLE2_OUT)/title.system
+	java -jar $(AC) -p $(APPLE2_OUT)/$(APPLE2_PRG).po UR.PIC bin 0x4000 < $(APPLE2_OUT)/ur.pic
+endif
 	java -jar $(AC) -p $(APPLE2_OUT)/$(APPLE2_PRG).po UR.SYSTEM sys 0x2000 < $(APPLE2_OUT)/$(APPLE2_PRG).system
 	@echo "[apple2] packaged $(APPLE2_OUT)/$(APPLE2_PRG).po — make a bootable disk with tools/apple2-bootdisk.sh"
 endif
@@ -91,7 +106,9 @@ apple2-online: ## Build the Apple II FujiNet-online variant -> ur-online.system/
 # Run it on the ENHANCED //e:  mame apple2ee -flop1 build/apple2/ur-boot.po
 .PHONY: apple2-bootdisk
 apple2-bootdisk: apple2
-	AC="$(AC)" tools/apple2-bootdisk.sh "$(PRODOS_DISK)" \
+	AC="$(AC)" TITLE_SYS="$(if $(APPLE2_TITLE),$(APPLE2_OUT)/title.system)" \
+	   TITLE_PIC="$(if $(APPLE2_TITLE),$(APPLE2_OUT)/ur.pic)" \
+	   tools/apple2-bootdisk.sh "$(PRODOS_DISK)" \
 	   $(APPLE2_OUT)/ur.system $(APPLE2_OUT)/ur-boot.po
 
 # Download + unpack the pinned fujinet-lib release for apple2.

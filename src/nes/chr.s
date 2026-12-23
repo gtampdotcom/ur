@@ -450,3 +450,4 @@
 .byte $9F,$9F,$9F,$8F,$C7,$E0,$F0,$FF
 .byte $1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF  ; tile $DF plane0
 .byte $F9,$F9,$F9,$F1,$E3,$07,$0F,$FF
+.res 512

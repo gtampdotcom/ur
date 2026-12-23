@@ -179,6 +179,9 @@ static void emit(void)
         for (i = 0; i < 8; i++) printf("$%02X%s", p1[t][i], i < 7 ? "," : "");
         printf("\n");
     }
+    /* fill out pattern table 0 so whatever follows (the title's tiles, or
+     * cc65's NESfont) starts exactly at pattern table 1 ($1000) */
+    if (NTILES < 256) printf(".res %d\n", (256 - NTILES) * 16);
 }
 
 int main(void)

@@ -77,6 +77,19 @@ Input is read directly (`$4016`), since the NES has no `cgetc`:
   continue prompts = any button; the move list is a **D-pad Up/Down selector +
   A or Start to confirm**.
 
+## Title splash (`-DUR_NES_TITLE`)
+
+With `src/nes/title_pic.h` + `title_chr.s` present (`tools/nes-title.py`, see
+`art/title/SOURCES.md`) the cart opens with the PixelLab ziggurat and gold logo
+while the hymn plays; any button skips to the text menu. The picture's 256
+tiles fill **CHR pattern table 1** (`$1000`): `tools/nes-chr.c` pads the board
+CHR to exactly 4 KB so `title_chr.s` starts there, and `title_chr.s` exports
+`NESfont`, which stops cc65's crt0 dragging in its unused 4 KB conio font (it
+used to sit at `$0E00`). `title_splash()` loads the 4 title palettes, unpacks
+the PackBits nametable + attribute table into VRAM and sets PPUCTRL bit 4; the
+next `ppu_blit()` writes PPUCTRL = 0 and the board palette, so nothing else
+changes. About 500 bytes of PRG.
+
 ## Build & run
 
 - **Build:** `make nes` (`makefiles/nes.mk`) → `cl65 -t nes -O` →

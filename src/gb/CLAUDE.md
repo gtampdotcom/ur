@@ -54,6 +54,18 @@ Tiles are **generated procedurally at boot** (a 16×16 colour grid baked into fo
 2bpp tiles — `grid_carved`/`build_rosette`/`build_dots`/`build_eye`/`build_token`/
 `build_bead` + a 2bpp `load_quad`), exactly like the SMS port, so the ROM stays tiny.
 
+## Title splash (`-DUR_GB_TITLE`)
+
+With `src/gb/title_pic.h` present (`tools/gb-title.py`, see
+`art/title/SOURCES.md`) the cart opens with the PixelLab ziggurat and logo
+while the hymn plays; any button skips it, then the text menu as before.
+`title_splash()` loads up to 256 shared tiles over the font/board tiles, the
+20x18 map, and on a GBC eight BG palettes chosen per tile through the VRAM
+bank-1 attribute map. Each palette runs lightest to darkest, so a DMG shows
+the same tiles in greys with `BGP = 0xE4`. Afterwards it zeroes the attribute
+map (everything back to palette 0) and calls `video_init()` again to reload the
+board tiles and palette. About 7.4 KB of ROM; the cart is ~24.5 KB of 32 KB.
+
 ## CGB-compatible cart header (the dual-mode key)
 
 A GBC only enters colour mode if cart header **byte 0x143 = 0x80** ("CGB enhanced,

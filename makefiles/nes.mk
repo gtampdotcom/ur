@@ -10,6 +10,11 @@ CL65        ?= cl65
 NES_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) \
                $(wildcard $(SRC_DIR)/nes/*.c) $(wildcard $(SRC_DIR)/nes/*.s)
 NES_FLAGS   := -t nes -O -I$(SRC_DIR)/nes $(COMMON_INC)
+# The PixelLab title splash (tools/nes-title.py -> title_pic.h + title_chr.s,
+# whose tiles fill CHR pattern table 1).
+ifneq ($(wildcard $(SRC_DIR)/nes/title_pic.h),)
+NES_FLAGS   += -DUR_NES_TITLE
+endif
 
 .PHONY: nes
 nes: | $(NES_OUT) ## Build the NES / Famicom target (.nes iNES ROM)

@@ -359,6 +359,41 @@ static void play_hymn(void)
     snd_silence();
 }
 
+#ifdef UR_NES_TITLE
+/* ---- title splash: the PixelLab ziggurat (art/title/SOURCES.md) ------------- *
+ * Shown once at boot while the hymn plays (any button skips it). Its tiles fill
+ * pattern table 1 (src/nes/title_chr.s, which also stands in for cc65's unused
+ * NESfont), so the board/font in table 0 are untouched: the splash only sets
+ * PPUCTRL bit 4 to show table 1, and the next ppu_blit() puts it back to 0 and
+ * reloads the board palette. title_nt is the PackBits-coded nametable plus
+ * attribute table (1024 bytes), unpacked straight into VRAM. */
+#include "title_pic.h"
+static void title_splash(void)
+{
+    const unsigned char *p = title_nt, *e = title_nt + TITLE_NT_LEN;
+    unsigned char n, v, i;
+    vwait();
+    PPU.mask = 0x00;
+    PPU.control = 0x00;
+    (void)PPU.status;
+    PPU.vram.address = 0x3F; PPU.vram.address = 0x00;
+    for (i = 0; i < 16; i++) PPU.vram.data = title_bgpal[i];
+    PPU.vram.address = 0x20; PPU.vram.address = 0x00;
+    while (p < e) {
+        n = *p++;
+        if (n < 128) { for (i = 0; i <= n; i++) PPU.vram.data = *p++; }
+        else { v = *p++; for (i = 0; i < (unsigned char)(n - 126); i++) PPU.vram.data = v; }
+    }
+    (void)PPU.status;
+    PPU.scroll = 0; PPU.scroll = 0;
+    vwait();
+    PPU.control = 0x10;                    /* BG from pattern table 1 */
+    PPU.mask = 0x0A;
+    play_hymn();                           /* once; any button skips (the menu's
+                                            * wait_pad() then wants a fresh press) */
+}
+#endif
+
 int main(void)
 {
     unsigned char pad;
@@ -367,6 +402,9 @@ int main(void)
     PPU.mask = 0x00;
     vwait(); vwait();              /* PPU warm-up */
     nes_sound_init();
+#ifdef UR_NES_TITLE
+    title_splash();                /* the picture + hymn, once at boot */
+#endif
 
     for (;;) {
         clear_screen();
