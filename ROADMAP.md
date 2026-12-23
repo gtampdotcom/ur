@@ -160,8 +160,9 @@ committable state.
 ## Additional console & handheld ports (bonus)
 
 Added after the original Atari→Apple II plan; each reuses the shared core + the
-horizontal **Standard-of-Ur** look. All are **local-only** (these machines have no
-FujiNet, so no online path — like the ColecoVision cartridge).
+horizontal **Standard-of-Ur** look. All are **local-only** today. FujiNet
+cartridges for several of these consoles appeared in 2026 — see
+[FujiNet expansion](#fujinet-expansion-survey-2026-12) below.
 
 - [x] **Sega Master System** (`make sms`; z88dk, VDP Mode 4 + SN76489) — the
       graphical showpiece: carved tile board, two-tone tokens, SFX + the Hurrian
@@ -252,6 +253,51 @@ the 6502 (cc65) and Z80 (z88dk).
       JOIN/ROLL/MOVE/STATE round trips vs the server's AI fallback. Fails
       gracefully with no driver loaded. See [`src/dos/CLAUDE.md`](src/dos/CLAUDE.md).
 - [ ] (later) Sharp X68000, Neo Geo — also 68000, drivers present in MAME.
+
+## FujiNet expansion (survey 2026-12)
+
+FujiNet added 19 platforms in 2026 (12 consoles, 7 computers). Status below is
+from the FujiNet 2026 year-in-review and FutureVision stock notes (18–19 Dec
+2026); "lib" means `fujinet-lib` already has a `bus/<platform>` target.
+
+**Add online play to ports we already have:**
+- [ ] **Atari 5200** — FujiNet cart prototypes in testing, first production
+      order Jan 2027; lib ✓ (`atari5200`). Our 5200 cart is the Atari layer, so
+      the A8 online code should carry over. Highest-value of this group.
+- [ ] **ColecoVision** — cart in development (board hw#69); lib ✓ (`coleco`).
+      Shares the Adam layer, which already has online play.
+- [ ] **NES** — cart in development (hw#48); lib ✓ (`nes`). Needs a menu path
+      and the lobby UI in the NES tile layer; ROM space is tight (NROM).
+- [ ] **Sega Master System** — cart in development (hw#52); no lib target yet.
+      Wait for `fujinet-lib` support. Game Gear: nothing announced.
+- [ ] **MS-DOS ISA card** — new hardware, same `FUJINET.SYS`; our DOS build
+      should work unchanged — re-test when the card ships.
+- (No FujiNet announced for Game Boy, Genesis, Atari ST or Amiga hardware.)
+
+**New ports (machines with FujiNet that we don't target):**
+- [ ] **Tandy CoCo 1/2/3 + Dragon 32/64** — FujiNet **in stock**; lib ✓
+      (`coco`). 6809, so a new CPU family and toolchain (CMOC). Top pick: the
+      only shipping FujiNet platform we lack.
+- [ ] **MSX** — prototype Fujiversal board; lib ✓ (`msx`). Z80 + TMS9918 +
+      AY-3-8910: z88dk, and the board/title code can come from the Adam layer.
+      Cheapest new port.
+- [ ] **ZX Spectrum** — early bring-up (hw#85); lib ✓ (`zxspectrum`). Z80/z88dk;
+      attribute-clash graphics.
+- [ ] **Atari Lynx** — "complete, limited support"; lib ✓ (`lynx`). 65C02/cc65,
+      160×102 16-colour; a handheld, like the GG layout.
+- [ ] **Atari 7800** — in development (hw#51). 6502/cc65; no lib target yet.
+- [ ] **Intellivision** — prototype boards on order, production ~Feb 2027.
+      CP1610 CPU: no C compiler in our toolchain (would need IntyBASIC or asm).
+- [ ] **Atari 2600** — carts ship ~end Jan 2027. 128 bytes RAM and a hand-timed
+      display kernel; the shared C core won't fit, so it would be a separate
+      asm game talking to the server. Low priority.
+- [ ] **TRS-80 Model I, Heathkit H89, S-100** — lib ✓ (`trs80m1`, `h89`,
+      `s100`). Z80 machines with text or block graphics; low priority.
+- [ ] **VIC-20, Plus/4** — new lib targets via Commodore IEC; cc65 targets
+      exist; could share much of the C64 layer.
+- [ ] **Mac 68k** — FujiNet boots from floppy/HD20; 68000 GCC we already use.
+- (Not pursued: Bally Astrocade, Emerson Arcadia 2001, Fairchild Channel F,
+  Odyssey 2, RCA Studio II — very limited machines, no C toolchains to speak of.)
 
 ## Phase 8 — Polish & release
 - [x] **Visual parity across platforms** — all 11 targets now share the horizontal
