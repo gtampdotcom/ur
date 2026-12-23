@@ -6,8 +6,9 @@
  * layer.  The board is drawn in LO-RES colour (GR): the Apple II's hi-res mode has
  * only 6 position-dependent artifact colours (no brown/gold), but lo-res gives 16
  * SOLID colours, so the board uses the same lapis/gold/cream/brown palette as the
- * C64/Adam.  Traditional horizontal 3x8 layout, two-tone tokens (a white body with
- * a brown pip = Light, the inverse = Dark), gold rosette tiles.  MIXED mode keeps
+ * C64/Adam.  Traditional horizontal 3x8 layout of square lapis tiles on black, with
+ * white Light / black Dark tokens and bead trays; the squares come from
+ * board_glyphs.h (tools/apple2-board-glyphs.py).  MIXED mode keeps
  * 4 text lines at the bottom for the turn / roll / move panel.  Title menu + the
  * win screen use plain text mode.  Hot-seat + vs-AI; 1-bit speaker (sound.c).
  *
@@ -24,6 +25,7 @@
 #include "gr.h"
 #include "sound.h"
 #include "music.h"          /* the Hurrian Hymn title theme (shared melody)       */
+#include "board_glyphs.h"   /* generated square + bead art (lo-res or DHGR set)  */
 #ifdef UR_DHGR
 #include "dhgr.h"
 #endif
@@ -38,9 +40,7 @@
 #define CELL_NONE 0xFF          /* "never drawn" sentinel for the dirty-cell cache */
 
 #ifdef UR_DHGR
-/* Double-hi-res: the board uses dhgr.{c,h}; the panel uses page-2 text. Lapis
- * field, gold (orange) rosettes, white/olive two-tone tokens (nibbles from the
- * calibration). Cells get a black border to hide DHGR edge fringing. */
+/* Double-hi-res: the board uses dhgr.{c,h}; the panel uses page-2 text. */
 #define BOARD_ON()        dhgr_on()
 #define BOARD_OFF()       dhgr_off()
 #define board_show()      ((void)0)
@@ -53,18 +53,6 @@
 #define board_show()      gr_show()
 #define panel_clr(r)      gr_clrrow(r)
 #define panel_text(c,r,s) gr_text((c),(r),(s))
-
-#define COL_FIELD  GR_DBLUE
-#define COL_LANE   GR_GREY
-#define COL_ROSE   GR_ORANGE
-#define COL_LIGHT  GR_WHITE
-#define COL_LPIP   GR_BROWN
-#define COL_DARK   GR_BROWN
-#define COL_DPIP   GR_WHITE
-#define CELL_W 4
-#define CELL_H 10
-static unsigned char cellx(unsigned char col) { return (unsigned char)(col * 5); }
-static unsigned char celly(unsigned char row) { return (unsigned char)(1 + row * 14); }
 #endif
 
 static uint16_t  g_seed = 0xACE1u;   /* RNG entropy (accumulated in the menu) */
@@ -111,117 +99,63 @@ static bool cell_exists(unsigned char row, unsigned char col)
     return col <= 3 || col >= 6;
 }
 
-/* Cell/token drawing in (col,row) terms — palette + geometry differ per renderer,
- * the board logic is shared. A two-tone token = body fill + a centred pip. */
+/* Square + tray drawing. Both renderers lay out SQUARE cells (on a 4:3 screen) on
+ * a black field: a lo-res block is 1.6:1 wide, so a square is 4x7 blocks at a
+ * 5x8 pitch (cols 1-39, rows 8-30); a DHGR pixel is ~1.83:1 wide, so a square is
+ * 15 px x 27 lines at a 17 x 30 pitch (px 2-137, lines 35-121). Light's bead
+ * tray sits above the board and Dark's below: waiting pieces from the left,
+ * borne-off ones from the right. A legal landing square is the same glyph with
+ * its lapis body swapped for green. */
+static void draw_glyph(unsigned char col, unsigned char row,
+                       unsigned char gl, unsigned char hl)
+{
 #ifdef UR_DHGR
-#define C_FIELD 1                /* lapis field nibble */
-#define C_ROSE 12                /* gold/orange */
-#define C_LANE 5                 /* grey stone lane */
-#define C_GOLD 12                /* eye ring / petals */
-#define C_PEARL 15               /* white inlay */
-#define C_LIGHT 15
-#define C_LPIP 4
-#define C_DARK 4
-#define C_DPIP 15
-static const unsigned char dh_ry[3] = { 4, 56, 108 };   /* row tops (mixed, y<160) */
-/* Each square is an 8-group (~56px) x 44-scanline carved cell, built from filled
- * rectangles (DROW). The inlaid mosaic mirrors the SMS showpiece: gold flower
- * rosettes, a gold bullseye eye down the shared lane, a white quincunx on the
- * private lanes, and round two-tone disc tokens. */
-#define DROW(l, r, ya, yb, c) dhgr_fill((unsigned char)(g0 + (l)), (unsigned char)(g0 + (r)), \
-                                        (unsigned char)(y0 + (ya)), (unsigned char)(y0 + (yb)), (c))
-/* The fixed-colour motifs (rosette/eye/dots) are TABLE-driven — a flat list of
- * {l,r,ya,yb,colour} rectangles run through one small loop. This is far smaller
- * than three unrolled functions (the DHGR layout pins CODE at $6000, so code that
- * grows squeezes BSS), at the cost of a few bytes of RODATA. */
-static const unsigned char m_rose[] = {       /* gold flower bloom on lapis */
-    0,7,  0,43, C_FIELD,  3,4,  2, 7, C_GOLD,  2,5,  8,13, C_GOLD,
-    0,7, 14,29, C_GOLD,   2,5, 30,35, C_GOLD,  3,4, 36,41, C_GOLD,
-    3,4, 18,25, C_PEARL };
-static const unsigned char m_eye[] = {        /* gold bullseye on a grey lane tile */
-    0,7,  0,43, 0,        1,6,  3,40, C_LANE,  2,5,  8,12, C_GOLD,
-    1,2, 13,30, C_GOLD,   5,6, 13,30, C_GOLD,  2,5, 31,35, C_GOLD,
-    3,4, 18,25, C_PEARL };
-static const unsigned char m_dots[] = {       /* white quincunx on a grey lane tile */
-    0,7,  0,43, 0,        1,6,  3,40, C_LANE,  1,2,  8,13, C_PEARL,
-    5,6,  8,13, C_PEARL,  3,4, 19,24, C_PEARL, 1,2, 30,35, C_PEARL,
-    5,6, 30,35, C_PEARL };
-static void dh_motif(unsigned char col, unsigned char row,
-                     const unsigned char *r, unsigned char n)
-{
-    unsigned char g0 = (unsigned char)(col * 10), y0 = dh_ry[row], i;
-    for (i = 0; i < n; i++, r += 5)
-        DROW(r[0], r[1], r[2], r[3], r[4]);
-}
-#define draw_rosette(c, r) dh_motif((c), (r), m_rose, 7)
-#define draw_eye(c, r)     dh_motif((c), (r), m_eye,  7)
-#define draw_dots(c, r)    dh_motif((c), (r), m_dots, 7)
-/* A ROUND token: a black cell, then a tapered disc of the body colour (narrow at
- * top/bottom, full 6 groups in the middle), then the centre pip. */
-static void draw_token(unsigned char col, unsigned char row,
-                       unsigned char body, unsigned char pip)
-{
-    unsigned char g0 = (unsigned char)(col * 10), y0 = dh_ry[row];
-    DROW(0, 7,  0, 43, 0);        /* black cell footprint */
-    DROW(3, 4,  3,  6, body);     /* disc: top cap (2 groups)   */
-    DROW(2, 5,  7, 11, body);     /*       shoulders (4 groups) */
-    DROW(1, 6, 12, 31, body);     /*       middle (6 groups)    */
-    DROW(2, 5, 32, 36, body);     /*       shoulders            */
-    DROW(3, 4, 37, 40, body);     /*       bottom cap           */
-    DROW(3, 4, 18, 27, pip);      /* centre pip */
-}
-#undef DROW
+    dhgr_glyph((unsigned char)(2 + col * 17), (unsigned char)(35 + row * 30),
+               DG_W, DG_H, dg_cell[gl], DG_LAPIS, hl ? DG_GREEN : DG_LAPIS);
 #else
-#define C_LIGHT COL_LIGHT
-#define C_LPIP COL_LPIP
-#define C_DARK COL_DARK
-#define C_DPIP COL_DPIP
-/* Lo-res cells are 4 blocks wide x 10 tall (~28x40 px). The same inlaid-mosaic
- * motifs as the SMS/DHGR, drawn chunky: a filled-rect run within the cell. */
-#define LBAR(a, b, ya, yb, c) gr_bar((unsigned char)(x0 + (a)), (unsigned char)(y0 + (ya)), \
-                                     (unsigned char)(x0 + (b)), (unsigned char)(y0 + (yb)), (c))
-/* Gold flower rosette: a gold tile with a brighter cross of petals + white pearl. */
-static void draw_rosette(unsigned char col, unsigned char row)
-{
-    unsigned char x0 = cellx(col), y0 = celly(row);
-    LBAR(0, 3, 0, 9, COL_ROSE);   /* gold tile        */
-    LBAR(1, 2, 0, 9, GR_YELLOW);  /* N-S petals       */
-    LBAR(0, 3, 4, 5, GR_YELLOW);  /* E-W petals       */
-    LBAR(1, 2, 4, 5, GR_WHITE);   /* pearl centre     */
-}
-/* Gold bullseye eye on a grey lane tile (shared capture lane). */
-static void draw_eye(unsigned char col, unsigned char row)
-{
-    unsigned char x0 = cellx(col), y0 = celly(row);
-    LBAR(0, 3, 0, 9, COL_LANE);   /* grey tile        */
-    LBAR(1, 2, 1, 1, COL_ROSE);   /* ring top         */
-    LBAR(0, 0, 2, 7, COL_ROSE);   /* ring left        */
-    LBAR(3, 3, 2, 7, COL_ROSE);   /* ring right       */
-    LBAR(1, 2, 8, 8, COL_ROSE);   /* ring bottom      */
-    LBAR(1, 2, 4, 5, GR_WHITE);   /* pearl centre     */
-}
-/* White quincunx on a grey lane tile (private lanes). */
-static void draw_dots(unsigned char col, unsigned char row)
-{
-    unsigned char x0 = cellx(col), y0 = celly(row);
-    LBAR(0, 3, 0, 9, COL_LANE);   /* grey tile        */
-    LBAR(0, 0, 1, 1, GR_WHITE); LBAR(3, 3, 1, 1, GR_WHITE);   /* top studs    */
-    LBAR(1, 2, 4, 5, GR_WHITE);                               /* centre stud  */
-    LBAR(0, 0, 8, 8, GR_WHITE); LBAR(3, 3, 8, 8, GR_WHITE);   /* bottom studs */
-}
-/* Round two-tone token: an oval body on the lapis field with a centre pip. */
-static void draw_token(unsigned char col, unsigned char row,
-                       unsigned char body, unsigned char pip)
-{
-    unsigned char x0 = cellx(col), y0 = celly(row);
-    LBAR(0, 3, 0, 9, COL_FIELD);  /* lapis footprint  */
-    LBAR(1, 2, 0, 0, body);       /* top cap          */
-    LBAR(0, 3, 1, 8, body);       /* middle           */
-    LBAR(1, 2, 9, 9, body);       /* bottom cap       */
-    LBAR(1, 2, 4, 5, pip);        /* centre pip       */
-}
-#undef LBAR
+    const unsigned char *g = lg_cell[gl];
+    unsigned char x0 = (unsigned char)(1 + col * 5), y0 = (unsigned char)(8 + row * 8);
+    unsigned char x, y, v;
+    for (y = 0; y < LG_H; y++, g += 2)
+        for (x = 0; x < LG_W; x++) {
+            v = g[x >> 1];
+            v = (x & 1) ? (unsigned char)(v & 15) : (unsigned char)(v >> 4);
+            if (hl && v == LG_LAPIS) v = LG_GREEN;
+            gr_plot((unsigned char)(x0 + x), (unsigned char)(y0 + y), v);
+        }
 #endif
+}
+
+static void draw_tray(unsigned char pl, unsigned char wait, unsigned char home)
+{
+    unsigned char k;
+#ifdef UR_DHGR
+    unsigned char y = pl ? 133 : 18, b = (unsigned char)(1 + pl);
+    for (k = 0; k < UR_PIECES; k++) {
+        dhgr_glyph((unsigned char)(2 + k * 6), y, DG_BEAD_W, DG_BEAD_H,
+                   dg_bead[k < wait ? b : 0], 0, 0);
+        dhgr_glyph((unsigned char)(134 - k * 6), y, DG_BEAD_W, DG_BEAD_H,
+                   dg_bead[k < home ? b : 0], 0, 0);
+    }
+#else
+    unsigned char y = pl ? 33 : 4, c = pl ? GR_GREY : GR_WHITE;
+    for (k = 0; k < UR_PIECES; k++) {
+        gr_bar((unsigned char)(1 + k * 2), y, (unsigned char)(1 + k * 2),
+               (unsigned char)(y + 1), k < wait ? c : GR_BLACK);
+        gr_bar((unsigned char)(38 - k * 2), y, (unsigned char)(38 - k * 2),
+               (unsigned char)(y + 1), k < home ? c : GR_BLACK);
+    }
+#endif
+}
+
+static unsigned char glyph_of(char g)
+{
+    if (g == '*') return GL_ROSE;
+    if (g == 'E') return GL_EYE;
+    if (g == '.') return GL_DOTS;
+    if (g == 'L') return GL_LIGHT;
+    return GL_DARK;
+}
 
 /* Tiny string/number builders (no conio: in GR mode we poke text directly). */
 static char *put_s(char *p, const char *s) { while (*s) *p++ = *s++; return p; }
@@ -243,18 +177,20 @@ static void status(const char *msg)
 /* Last-drawn glyph per cell, so draw_board can skip the (slow) redraw of cells
  * that didn't change between calls. CELL_NONE marks "must redraw". */
 static unsigned char prev_grid[3][8];
+static unsigned char prev_tray[2][2];     /* waiting, home per side (0xFF = redraw) */
 
 static void board_field(void)
 {
     unsigned char r, c;
 #ifdef UR_DHGR
-    dhgr_fill(0, 79, 0, 159, 1);     /* lapis field (graphics area above the panel) */
+    dhgr_fill(0, 79, 0, 159, 0);     /* black field (graphics area above the panel) */
 #else
-    gr_bar(0, 0, 39, 39, COL_FIELD);
+    gr_bar(0, 0, 39, 39, GR_BLACK);
 #endif
     for (r = 0; r < 3; r++)          /* the field wipe clears every cell -> all dirty */
         for (c = 0; c < 8; c++)
             prev_grid[r][c] = CELL_NONE;
+    prev_tray[0][0] = prev_tray[1][0] = CELL_NONE;
 }
 
 void plat_draw(unsigned char roll, const char *msg)
@@ -288,12 +224,19 @@ void plat_draw(unsigned char roll, const char *msg)
                 continue;                       /* unchanged -> skip the slow redraw */
             prev_grid[row][col] = (unsigned char)g;
             if (g == 0) continue;               /* cut-away cell: field shows through */
-            if (g == '*')      draw_rosette(col, row);
-            else if (g == 'E') draw_eye(col, row);
-            else if (g == '.') draw_dots(col, row);
-            else if (g == 'L') draw_token(col, row, C_LIGHT, C_LPIP);
-            else               draw_token(col, row, C_DARK, C_DPIP);
+            draw_glyph(col, row, glyph_of(g), 0);
         }
+
+    for (pl = 0; pl < UR_NUM_PLAYERS; pl++) {   /* bead trays (only when they change) */
+        unsigned char w = 0;
+        for (i = 0; i < UR_PIECES; i++)
+            if (ur_g.piece[pl][i] == UR_POS_START) w++;
+        i = (unsigned char)ur_score(&ur_g, pl);
+        if (w != prev_tray[pl][0] || i != prev_tray[pl][1]) {
+            prev_tray[pl][0] = w; prev_tray[pl][1] = i;
+            draw_tray(pl, w, i);
+        }
+    }
 
     /* Panel on the 4 mixed-mode text lines. */
     {
@@ -315,23 +258,11 @@ void plat_draw(unsigned char roll, const char *msg)
     board_show();   /* lo-res: re-assert gfx after conio-free pokes (no-op for DHGR) */
 }
 
-/* Bright-green outline around a board cell — a legal move-destination marker.
+/* Redraw a board cell on a green body — a legal move-destination marker.
  * Invalidates the cell in the dirty cache so the next plat_draw restores it. */
 static void border_cell(unsigned char col, unsigned char row)
 {
-#ifdef UR_DHGR
-    unsigned char g0 = (unsigned char)(col * 10), y0 = dh_ry[row];
-    dhgr_fill(g0, (unsigned char)(g0 + 7), y0, (unsigned char)(y0 + 1), DH_GREEN);
-    dhgr_fill(g0, (unsigned char)(g0 + 7), (unsigned char)(y0 + 42), (unsigned char)(y0 + 43), DH_GREEN);
-    dhgr_fill(g0, g0, y0, (unsigned char)(y0 + 43), DH_GREEN);
-    dhgr_fill((unsigned char)(g0 + 7), (unsigned char)(g0 + 7), y0, (unsigned char)(y0 + 43), DH_GREEN);
-#else
-    unsigned char x0 = cellx(col), y0 = celly(row);
-    gr_bar(x0, y0, (unsigned char)(x0 + CELL_W - 1), y0, GR_GREEN);
-    gr_bar(x0, (unsigned char)(y0 + CELL_H - 1), (unsigned char)(x0 + CELL_W - 1), (unsigned char)(y0 + CELL_H - 1), GR_GREEN);
-    gr_bar(x0, y0, x0, (unsigned char)(y0 + CELL_H - 1), GR_GREEN);
-    gr_bar((unsigned char)(x0 + CELL_W - 1), y0, (unsigned char)(x0 + CELL_W - 1), (unsigned char)(y0 + CELL_H - 1), GR_GREEN);
-#endif
+    draw_glyph(col, row, glyph_of((char)prev_grid[row][col]), 1);
     prev_grid[row][col] = CELL_NONE;
 }
 

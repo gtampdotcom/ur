@@ -34,6 +34,14 @@ void dhgr_off(void);                /* back to 40-col text */
 /* Fill byte groups [g0..g1] x scanlines [y0..y1] with colour nibble `nib`. */
 void dhgr_fill(unsigned char g0, unsigned char g1,
                unsigned char y0, unsigned char y1, unsigned char nib);
+/* Draw a glyph w pixels x h scanlines with its left edge at DHGR pixel x
+ * (0..139), top at scanline y. `src` packs two pixels per byte (high nibble =
+ * left), rows padded to whole bytes. Pixels whose nibble is `from` are drawn as
+ * `to` (pass from = to for none). Writes the whole byte groups the glyph covers,
+ * clearing their spare bits to black, so glyphs on a line need >= 2 px of black
+ * between them. Pixel-exact: no colour fringing at the edges. */
+void dhgr_glyph(unsigned char x, unsigned char y, unsigned char w, unsigned char h,
+                const unsigned char *src, unsigned char from, unsigned char to);
 /* Panel text on the 4 mixed-mode lines (page-2 text, mirrored to aux). */
 void dhgr_text(unsigned char col, unsigned char textrow, const char *s);
 void dhgr_clrrow(unsigned char textrow);

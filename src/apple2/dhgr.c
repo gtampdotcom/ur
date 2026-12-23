@@ -10,6 +10,10 @@
  */
 #include "dhgr.h"
 
+/* Lives below the page-2 bitmap ($2400-$3FFF, see apple2-dhgr.cfg) to keep the
+ * $6000 CODE block under the C stack. */
+#pragma code-name ("DHCODE")
+
 #define WR(a)  (*(volatile unsigned char *)(unsigned int)(a) = 0)
 
 /* asm aux interface (dhgr_blit.s). */
@@ -147,4 +151,39 @@ void dhgr_fill(unsigned char g0, unsigned char g1,
             for (c = mcol0; c <= mcol1; c++)
                 *(unsigned char *)(base + c) = (c & 1) ? b[3] : b[1];
         }
+}
+
+/* asm row packer (dhgr_blit.s). */
+extern unsigned char *dp_src;
+extern unsigned char dp_w, dp_sh, dp_from, dp_to;
+extern unsigned char dp_grp[12];
+extern unsigned char dh_pack(void);
+extern unsigned char dp_odd;
+extern void dh_putrow(void);
+
+/* See dhgr.h. dh_pack turns each glyph row into 7-bit byte groups (a pixel is 4
+ * mono dots; group k holds dots 7k..7k+6, bit 0 leftmost) and dh_putrow stores
+ * even groups to aux column k/2 and odd groups to main column k/2. */
+void dhgr_glyph(unsigned char x, unsigned char y, unsigned char w, unsigned char h,
+                const unsigned char *src, unsigned char from, unsigned char to)
+{
+    unsigned int dot = (unsigned int)x << 2;
+    unsigned char g0 = (unsigned char)(dot / 7u);
+    unsigned char bpl = (unsigned char)((w + 1) >> 1);
+    unsigned char mcol = (unsigned char)(g0 >> 1);        /* first main column */
+    unsigned char line, yy;
+    unsigned int base;
+
+    dp_sh = (unsigned char)(dot - (unsigned int)g0 * 7u);
+    dp_w = w; dp_from = from; dp_to = to;
+    dp_odd = (unsigned char)(g0 & 1);
+    for (line = 0; line < h; line++, src += bpl) {
+        dp_src = (unsigned char *)src;
+        dh_n = dh_pack();
+        yy = (unsigned char)(y + line);
+        base = (((unsigned int)rhi[yy] << 8) | rlo[yy]) + mcol;
+        dh_dst[0] = (unsigned char)base;
+        dh_dst[1] = (unsigned char)(base >> 8);
+        dh_putrow();
+    }
 }

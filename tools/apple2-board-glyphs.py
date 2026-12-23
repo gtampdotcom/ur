@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Generate the Apple II board squares -> src/apple2/board_glyphs.h.
+
+Two sets, picked by UR_DHGR at compile time:
+
+* LO-RES (default build): 4x7-block squares in lo-res colour indices, packed two
+  blocks per byte (high nibble = left block). On a 4:3 screen a lo-res block is
+  1.6:1 wide, so 4x7 blocks is (nearly) square.
+* DOUBLE HI-RES (DHGR=1): 15x27-pixel squares in DHGR colour nibbles, packed two
+  pixels per byte (high nibble = left pixel). A DHGR pixel is ~1.83:1 wide, so
+  15 px x 27 lines is square. Plus 4x7 tray beads.
+
+Every square has a lapis body; the renderer swaps lapis for green to mark a legal
+landing square, so no separate highlight glyphs are stored.
+
+Usage: tools/apple2-board-glyphs.py src/apple2/board_glyphs.h [--preview out.png]
+"""
+import math
+import sys
+
+# Lo-res colour indices (see src/apple2/gr.h).
+K, LAPIS, GREY, LBLUE, GOLD, GREEN, WHITE = 0, 2, 5, 7, 9, 12, 15
+
+# A DHGR nibble (bit 0 = leftmost of the pixel's 4 mono dots, as dhgr_fill writes
+# it) is the lo-res index rotated right by one bit.
+def dh(c):
+    return ((c >> 1) | ((c & 1) << 3)) & 15
+
+# Approximate MAME RGB for the preview only.
+RGB = {0: (0, 0, 0), 2: (64, 44, 229), 5: (128, 128, 128), 7: (191, 171, 255),
+       9: (208, 106, 26), 12: (47, 188, 26), 15: (255, 255, 255)}
+
+ORDER = ["dots", "eye", "rose", "light", "dark"]
+
+# ---------------------------------------------------------------- lo-res 4x7
+LORES = {
+    "dots":  ["W..W", "....", "....", ".WW.", "....", "....", "W..W"],
+    "eye":   ["....", ".OO.", "O..O", "OWWO", "O..O", ".OO.", "...."],
+    "rose":  ["O..O", ".OO.", "OOOO", "OWWO", "OOOO", ".OO.", "O..O"],
+    "light": [".WW.", "WWWW", "WWWW", "WWWW", "WWWW", "WWWW", ".WW."],
+    "dark":  [".WW.", "WKKW", "WKKW", "WKKW", "WKKW", "WKKW", ".WW."],
+}
+LMAP = {".": LAPIS, "W": WHITE, "O": GOLD, "K": K}
+
+
+def lores(name):
+    return [[LMAP[ch] for ch in row] for row in LORES[name]]
+
+
+# ------------------------------------------------------------- DHGR 15x27
+DW, DH_ = 15, 27
+ASPECT = 1.83          # a DHGR pixel is this many scanlines wide on a 4:3 screen
+
+
+def dhgr(name):
+    g = []
+    for y in range(DH_):
+        row = []
+        for x in range(DW):
+            u = (x + 0.5 - DW / 2) * ASPECT
+            v = y + 0.5 - DH_ / 2
+            r = math.hypot(u, v)
+            a = math.atan2(v, u)
+            c = LAPIS
+            if x == 0 or y == 0:
+                c = LBLUE                              # lit top/left edge
+            if name == "dots":
+                for cu, cv in ((-7, -7), (7, -7), (0, 0), (-7, 7), (7, 7)):
+                    if math.hypot(u - cu, v - cv) <= 2.4:
+                        c = WHITE
+            elif name == "eye":
+                if 6.2 < r <= 10.0:
+                    c = GOLD
+                elif r <= 3.3:
+                    c = WHITE
+            elif name == "rose":
+                if r <= 11.0 * (0.36 + 0.64 * abs(math.cos(4 * a))) or r <= 5.2:
+                    c = GOLD
+                if r <= 2.8:
+                    c = WHITE
+            elif name == "light":
+                if r <= 10.6:
+                    c = WHITE
+                    if r > 7.6 and u + v > 3:
+                        c = GREY                       # shade, lower right
+            elif name == "dark":
+                if r <= 10.6:
+                    c = WHITE if r > 8.4 else K
+            row.append(c)
+        g.append(row)
+    return g
+
+
+BEADS = {
+    "blank": ["....", "....", "....", "....", "....", "....", "...."],
+    "light": [".WW.", "WWWW", "WWWW", "WWWW", "WWWW", "WWWW", ".WW."],
+    "dark":  [".WW.", "W..W", "W..W", "W..W", "W..W", "W..W", ".WW."],
+}
+BMAP = {".": K, "W": WHITE}
+
+
+def bead(name):
+    return [[BMAP[ch] for ch in row] for row in BEADS[name]]
+
+
+def pack(rows, conv):
+    out = []
+    for row in rows:
+        vals = [conv(c) for c in row]
+        if len(vals) & 1:
+            vals.append(0)
+        out += [(vals[i] << 4) | vals[i + 1] for i in range(0, len(vals), 2)]
+    return out
+
+
+def carray(name, glyphs, per):
+    s = "static const unsigned char %s[%d][%d] = {\n" % (name, len(glyphs), per)
+    for label, data in glyphs:
+        assert len(data) == per, (label, len(data), per)
+        s += "    { /* %s */\n" % label
+        for i in range(0, len(data), 16):
+            s += "      " + ",".join("0x%02X" % b for b in data[i:i + 16]) + ",\n"
+        s += "    },\n"
+    return s + "};\n"
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    out = sys.argv[1]
+    preview = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
+
+    lo = [(n, pack(lores(n), lambda c: c)) for n in ORDER]
+    dg = [(n, pack(dhgr(n), dh)) for n in ORDER]
+    bd = [(n, pack(bead(n), dh)) for n in ("blank", "light", "dark")]
+
+    h = ["/* Generated by tools/apple2-board-glyphs.py -- do not hand-edit. */",
+         "#ifndef UR_APPLE2_BOARD_GLYPHS_H", "#define UR_APPLE2_BOARD_GLYPHS_H", "",
+         "/* Square order: dots, eye, rose, Light token, Dark token. */",
+         "#define GL_DOTS 0", "#define GL_EYE 1", "#define GL_ROSE 2",
+         "#define GL_LIGHT 3", "#define GL_DARK 4", "",
+         "#ifdef UR_DHGR",
+         "#define DG_W 15            /* square width, DHGR pixels */",
+         "#define DG_H 27            /* square height, scanlines   */",
+         "#define DG_BEAD_W 4",
+         "#define DG_BEAD_H 7",
+         "#define DG_LAPIS 0x%X      /* body nibble (swapped for green to highlight) */" % dh(LAPIS),
+         "#define DG_GREEN 0x%X" % dh(GREEN),
+         "#define DG_BLACK 0x0",
+         carray("dg_cell", dg, 8 * DG_H_PER()),
+         "/* Tray beads: blank, Light, Dark. */",
+         carray("dg_bead", bd, 2 * 7),
+         "#else",
+         "#define LG_W 4             /* square width, lo-res blocks */",
+         "#define LG_H 7",
+         "#define LG_LAPIS %d" % LAPIS,
+         "#define LG_GREEN %d" % GREEN,
+         carray("lg_cell", lo, 2 * 7),
+         "#endif", "", "#endif /* UR_APPLE2_BOARD_GLYPHS_H */", ""]
+    with open(out, "w") as f:
+        f.write("\n".join(h))
+
+    if preview:
+        from PIL import Image
+        sc = 6
+        im = Image.new("RGB", (5 * 130 + 10, 2 * 140 + 10), (40, 40, 40))
+        for i, n in enumerate(ORDER):
+            for hl in (0, 1):
+                gl = dhgr(n)
+                for y, row in enumerate(gl):
+                    for x, c in enumerate(row):
+                        if hl and c == LAPIS:
+                            c = GREEN
+                        for yy in range(2):
+                            for xx in range(int(ASPECT * 2 + 0.5)):
+                                im.putpixel((10 + i * 130 + int(x * ASPECT * 2) + xx,
+                                             10 + hl * 70 + y * 2 + yy), RGB[c])
+                lg = lores(n)
+                for y, row in enumerate(lg):
+                    for x, c in enumerate(row):
+                        for yy in range(8):
+                            for xx in range(13):
+                                im.putpixel((10 + i * 130 + x * 13 + xx,
+                                             150 + y * 8 + yy), RGB[c])
+        im = im.resize((im.width * 2, im.height * 2), Image.NEAREST)
+        im.save(preview)
+
+
+def DG_H_PER():
+    return DH_
+
+
+if __name__ == "__main__":
+    main()
