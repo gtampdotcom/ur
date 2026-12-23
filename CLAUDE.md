@@ -47,8 +47,8 @@ emulated rig (FujiNet-PC RS232 + DOSBox-X + FreeDOS). See
 
 All four targets now have a working platform layer with local play **and FujiNet
 online**: **Atari** (carved board + PMG two-tone tokens + DLI sheen + POKEY),
-**Adam** (carved Graphics-II board + sprite tokens + SN76489), **C64** (carved
-multicolor board + two-tone sprite-token showcase + SID), and
+**Adam** (carved Graphics-II board + sprite tokens + SN76489), **C64** (big carved
+multicolor board in VIC bank 3 + SID), and
 **Apple II** (lo-res *and* double-hi-res 16-colour boards + 1-bit speaker) — plus a
 **fifth online platform, MS-DOS** (VGA + PC speaker, FujiNet RS-232 via INT F5h).
 Every target speaks the same `N:TCP` wire protocol to the Go server. The Atari,

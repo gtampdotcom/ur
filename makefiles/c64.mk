@@ -23,11 +23,9 @@ C64_LIB       := $(C64_FNLIB_DIR)/fujinet-c64-$(FNLIB_VERSION).lib
 C64_FNLIB_URL := https://github.com/FujiNetWIFI/fujinet-lib/releases/download/v$(FNLIB_VERSION)/fujinet-lib-c64-$(FNLIB_VERSION).zip
 
 # `make c64 ONLINE=1` links fujinet-lib and compiles the FujiNet online path. It is
-# OPT-IN because the lib adds ~8K: the program then fills VIC bank 0, leaving no room
-# for the 2K custom charset at $3800 (the screen must stay at $0400 for conio). So
-# online builds use the ROM charset (board cells as colour tiles) + the multicolor
-# sprite tokens; local builds keep the custom-charset showcase. Both link the c_sp
-# shim (src/atari/csp_compat.s, plain 6502) on an old cc65.
+# OPT-IN because the lib adds ~8K. Both builds draw the same big board from VIC
+# bank 3 (screen $C000, charset $F000), so the larger program doesn't matter. Both
+# link the c_sp shim (src/atari/csp_compat.s, plain 6502) on an old cc65.
 ifeq ($(ONLINE),1)
 C64_FLAGS   += -DUR_ONLINE --include-dir $(C64_FNLIB_DIR)
 C64_DEPS    := $(C64_LIB)

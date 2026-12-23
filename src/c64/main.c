@@ -46,18 +46,28 @@
 #endif
 
 /*
- * Custom-charset glyphs need 2K of RAM at $3800 in VIC bank 0. The game has since
- * outgrown the space below $3800 (~13K program + 2K charset > the ~14K under
- * $4000), so the program collided with the charset and the board rendered garbled.
- * Fix: the DEFAULT build now uses the ROM charset + hardware-sprite tokens (the
- * same renderer as the ONLINE build — no $3800, no collision), which is also the
- * nicer "sprite showcase" look. Only the small vertical CHARSET=1 fallback still
- * installs a custom charset (it fits comfortably under $3800).
+ * A custom charset in VIC bank 0 would need 2K at $3800, but the program has long
+ * outgrown the space below it. So the default and online builds move the VIC to
+ * bank 3 (VIC_BANK3: screen $C000, charset $F000); only the small vertical
+ * CHARSET=1 fallback still keeps its charset at $3800.
  */
 #if defined(UR_CHARSET)
 #define CUSTOM_CHARSET 1        /* vertical fallback: custom charset, fits under $3800 */
+#define VIC_BANK3      0
 #else
-#define CUSTOM_CHARSET 0        /* default + online: ROM charset + sprite tokens (no $3800) */
+/* Default and online: the big carved board (4x4-char squares), with the screen
+ * and charset moved out of VIC bank 0 into bank 3 (screen $C000, charset $F000 in
+ * the RAM under the KERNAL), so the program can grow right up to $C000. conio
+ * follows the screen through HIBASE ($0288). The ROM-charset + sprite-multiplexer
+ * renderer (CUSTOM_CHARSET 0) is kept in the source but no build selects it. */
+#define CUSTOM_CHARSET 1
+#define VIC_BANK3      1
+#endif
+
+#if VIC_BANK3
+#define SCREEN_BASE 0xC000u
+#else
+#define SCREEN_BASE 0x0400u
 #endif
 
 #define POKE(addr, val)  (*(volatile unsigned char *)(addr) = (unsigned char)(val))
@@ -124,8 +134,13 @@ static char     g_top_url[64];                   /* N:HTTP://<host>:8080/top    
 #define G_LANE 0xE2
 #define G_DIE0 0xE3                /* unmarked tetrahedral die */
 #define G_DIE1 0xE4                /* marked die (apex pip)    */
+#if VIC_BANK3
+#define CHARSET 0xF000u
+#define D018_BOARD 0x0C            /* bank 3: screen $C000, charset $F000 */
+#else
 #define CHARSET 0x3800u
 #define D018_BOARD 0x1E            /* screen $0400, charset $3800 */
+#endif
 
 static const unsigned char g_disc[8] = { 0x3C,0x7E,0xFF,0xFF,0xFF,0xFF,0x7E,0x3C };
 static const unsigned char g_die0[8] = { 0x18,0x24,0x24,0x42,0x42,0x81,0xFF,0x00 };
@@ -156,6 +171,10 @@ static void setup_charset(void)
     memcpy((void *)(CHARSET + G_LANE * 8), g_lane, 8);
     memcpy((void *)(CHARSET + G_DIE0 * 8), g_die0, 8);
     memcpy((void *)(CHARSET + G_DIE1 * 8), g_die1, 8);
+#if VIC_BANK3
+    *(unsigned char *)0xDD00 = (unsigned char)(*(unsigned char *)0xDD00 & 0xFC); /* bank 3 */
+    *(unsigned char *)0x0288 = 0xC0;               /* KERNAL/conio screen -> $C000 */
+#endif
     *(unsigned char *)0xD018 = D018_BOARD;
 }
 #else
@@ -177,7 +196,7 @@ static void put_glyph(unsigned char x, unsigned char y, unsigned char code,
                       unsigned char color)
 {
     unsigned int off = (unsigned int)y * 40 + x;
-    *(unsigned char *)(0x0400u + off) = code;
+    *(unsigned char *)(SCREEN_BASE + off) = code;
     *(unsigned char *)(0xD800u + off) = color;
 }
 
@@ -197,6 +216,12 @@ static void status(const char *msg)
 /* ---- Charset board (the known-good fallback): vertical 8x3 layout. ------ */
 
 #define INFO_COL 18
+#define ROLL_X INFO_COL
+#define ROLL_Y 7
+#define DICE_X(i) (unsigned char)(INFO_COL + (i))
+#define DICE_Y 8
+#define LIST_X(i) INFO_COL
+#define LIST_Y(i) (unsigned char)(9 + (i))
 
 /* Path position (1..14) -> board cell (row 1..8, col 0..2). False if off-board. */
 static bool pos_to_cell(unsigned char player, unsigned char pos,
@@ -279,9 +304,25 @@ void plat_draw(unsigned char roll, const char *msg)
  * sprites). ONLINE build (ROM charset): the earlier sprite-token board (kept).   */
 
 #if CUSTOM_CHARSET
+/* Big board: the HUD sits round the full-width board (see draw_static_board). */
 #define INFO_COL 22
+#define TURN_X 2
+#define TURN_Y 1
+#define SCORE_X 22
+#define ROLL_X 2
+#define ROLL_Y 17
+#define DICE_X(i) (unsigned char)(11 + (i) * 2)
+#define DICE_Y 17
+#define LIST_X(i) (unsigned char)(2 + ((i) / 3) * 13)
+#define LIST_Y(i) (unsigned char)(19 + (i) % 3)
 #else
 #define INFO_COL 28
+#define ROLL_X INFO_COL
+#define ROLL_Y 7
+#define DICE_X(i) (unsigned char)(INFO_COL + (i))
+#define DICE_Y 8
+#define LIST_X(i) INFO_COL
+#define LIST_Y(i) (unsigned char)(9 + (i))
 #endif
 
 #if CUSTOM_CHARSET
@@ -294,34 +335,25 @@ void plat_draw(unsigned char roll, const char *msg)
  * (scratch/gen.c, the SMS-style motif maths) and just memcpy'd in — keeping the
  * binary clear of the charset RAM at $3800. Light & Dark tokens share the TOKEN
  * shape, differing only by colour RAM (white vs carnelian). */
-#define DC_ROSE 0xC4   /* gold rosette star  */
-#define DC_EYE  0xC8   /* bullseye eye       */
-#define DC_DOTS 0xCC   /* five-dot quincunx  */
-#define DC_TOKL 0xD0   /* token shape (shell = white colour RAM)     */
-#define DC_TOKD 0xD0   /* same shape (carnelian = red colour RAM)    */
-#define DC_BEAD 0xD8   /* 1-char tray bead */
+#define DC_ROSE 0x80   /* gold rosette (16 chars, 4x4)  */
+#define DC_EYE  0x90   /* gold bullseye eye            */
+#define DC_DOTS 0xA0   /* white five-dot quincunx       */
+#define DC_TOKL 0xB0   /* token on a tile (white colour RAM) */
+#define DC_TOKD 0xB0   /* same shape (red colour RAM)        */
+#define DC_BEAD 0xC0   /* 1-char tray bead */
 /* Multicolor cell colour RAM: bit 3 set = the char is multicolor; low 3 bits =
- * the "11" colour. (Bit 3 CLEAR would draw the char hi-res = wrong.) */
+ * the "11" colour (only colours 0-7 are reachable). */
 #define CRAM_GOLD  0x0F   /* MC, "11" = yellow (gold)    */
 #define CRAM_WHITE 0x09   /* MC, "11" = white            */
 #define CRAM_RED   0x0A   /* MC, "11" = red (carnelian)  */
 
-static const unsigned char dense_chars[] = {
-    /* ROSE  C4-C7 */
-    0x55,0x57,0x57,0x57,0x57,0x77,0x5F,0xFF,0x56,0xD6,0xD6,0xD6,0xD6,0xD6,0xDE,0xFF,0xFF,0x57,0x5F,0x77,0x57,0x57,0x57,0xAB,0xFF,0xF6,0xDE,0xD6,0xD6,0xD6,0xD6,0xEA,
-    /* EYE   C8-CB */
-    0x55,0x55,0x5F,0x5F,0x7D,0x75,0x75,0x77,0x56,0x56,0xF6,0xF6,0x7E,0x5E,0x5E,0xDE,0x77,0x77,0x75,0x75,0x7D,0x5F,0x5F,0xAA,0xDE,0xDE,0x5E,0x5E,0x7E,0xF6,0xF6,0xAA,
-    /* DOTS  CC-CF */
-    0x55,0x55,0x55,0x55,0x5D,0x55,0x55,0x57,0x56,0x56,0x56,0x56,0x76,0x56,0x56,0xD6,0x57,0x55,0x55,0x5D,0x55,0x55,0x55,0xAA,0xD6,0x56,0x56,0x76,0x56,0x56,0x56,0xAA,
-    /* TOKEN D0-D3 */
-    0x00,0x02,0x0A,0x2F,0x2F,0x3F,0x3F,0xBE,0x00,0x80,0xA0,0xF8,0xF8,0xFC,0xFC,0xBE,0xBE,0xBE,0x3F,0x3F,0x2F,0x2F,0x0A,0x02,0xBE,0xBE,0xFC,0xFC,0xF8,0xF8,0xA0,0x80,
-};
-static const unsigned char g_bead[8] = { 0x3C, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x3C };
+/* 4 glyph sets x 16 chars + the bead, from tools/c64-board-glyphs.py. */
+#include "board_glyphs.h"
 
 static void install_dense_glyphs(void)
 {
-    memcpy((void *)(CHARSET + DC_ROSE * 8), dense_chars, sizeof dense_chars);
-    memcpy((void *)(CHARSET + DC_BEAD * 8), g_bead, 8);
+    memcpy((void *)(CHARSET + DC_ROSE * 8), big_chars, sizeof big_chars);
+    memcpy((void *)(CHARSET + DC_BEAD * 8), big_bead, 8);
 }
 #endif  /* CUSTOM_CHARSET */
 
@@ -422,9 +454,9 @@ static bool cell_exists(unsigned char row, unsigned char col)
 }
 
 #if CUSTOM_CHARSET
-/* Dense layout: 2x2-char cells, adjacent rows (cols 2..17, rows 3..8). */
-static unsigned char tcol(unsigned char col) { return (unsigned char)(2 + col * 2); }
-static unsigned char trow(unsigned char row) { return (unsigned char)(3 + row * 2); }
+/* Big layout: 4x4-char cells, the board spans cols 4..35, rows 3..14. */
+static unsigned char tcol(unsigned char col) { return (unsigned char)(4 + col * 4); }
+static unsigned char trow(unsigned char row) { return (unsigned char)(3 + row * 4); }
 #else
 /* Online (sprite) layout: 1-char cells spread for the raster multiplexer. */
 static unsigned char tcol(unsigned char col) { return (unsigned char)(2 + col * 3); }
@@ -440,9 +472,10 @@ static void board_enter(void)
 {
     /* Standard-of-Ur multicolor palette: 00 field = lapis ($D021), 01 body =
      * light blue, 10 shadow/outline = black; per-cell "11" = gold/white/red. */
-    *(unsigned char *)0xD021 = C_BLUE;
-    *(unsigned char *)0xD022 = C_LBLUE;
-    *(unsigned char *)0xD023 = C_BLACK;
+    *(unsigned char *)0xD020 = C_BLACK;
+    *(unsigned char *)0xD021 = C_BLACK;        /* 00: the field between squares */
+    *(unsigned char *)0xD022 = C_BLUE;         /* 01: lapis tile body           */
+    *(unsigned char *)0xD023 = C_LBLUE;        /* 10: bevel highlight           */
     *(unsigned char *)0xD016 |= 0x10;          /* MC char mode ON */
 }
 static void board_leave(void)
@@ -451,14 +484,15 @@ static void board_leave(void)
     *(unsigned char *)0xD021 = COL_BG;
 }
 
-/* Place a 16x16 cell (four consecutive charset codes) with one colour RAM value. */
+/* Place a 32x32 cell (sixteen consecutive charset codes, row-major) with one
+ * colour RAM value. */
 static void put_cell(unsigned char x, unsigned char y, unsigned char first,
                      unsigned char color)
 {
-    put_glyph(x, y, first, color);
-    put_glyph((unsigned char)(x + 1), y, (unsigned char)(first + 1), color);
-    put_glyph(x, (unsigned char)(y + 1), (unsigned char)(first + 2), color);
-    put_glyph((unsigned char)(x + 1), (unsigned char)(y + 1), (unsigned char)(first + 3), color);
+    unsigned char r, c;
+    for (r = 0; r < 4; r++)
+        for (c = 0; c < 4; c++)
+            put_glyph((unsigned char)(x + c), (unsigned char)(y + r), first++, color);
 }
 
 /* Draw on-board pieces as two-tone disc cells (shell = white, dark = red). */
@@ -559,11 +593,11 @@ static unsigned char count_start(unsigned char pl)
 static void draw_static_board(void)
 {
     unsigned char row, col, k, n;
-    bgcolor(COL_BG);
-    bordercolor(COL_BG);
+    bgcolor(C_BLACK);
+    bordercolor(C_BLACK);
     clrscr();
     select_board_charset();
-    textcolor(COL_TITLE); cputsxy(2, 0, "Royal Game of Ur");
+    textcolor(COL_TITLE); cputsxy(10, 0, "The Royal Game of Ur");
 
     for (row = 0; row < 3; row++)
         for (col = 0; col < 8; col++) {
@@ -580,13 +614,13 @@ static void draw_static_board(void)
     /* Trays: Light above the board (white beads), Dark below (red beads);
      * waiting clustered left, borne-off "home" to the right of them. */
     n = count_start(0);
-    for (k = 0; k < n; k++) put_glyph((unsigned char)(2 + k),  2, DC_BEAD, CRAM_WHITE);
+    for (k = 0; k < n; k++) put_glyph((unsigned char)(4 + k * 2),  2, DC_BEAD, CRAM_WHITE);
     n = (unsigned char)ur_score(&ur_g, 0);
-    for (k = 0; k < n; k++) put_glyph((unsigned char)(11 + k), 2, DC_BEAD, CRAM_WHITE);
+    for (k = 0; k < n; k++) put_glyph((unsigned char)(34 - k * 2), 2, DC_BEAD, CRAM_WHITE);
     n = count_start(1);
-    for (k = 0; k < n; k++) put_glyph((unsigned char)(2 + k),  10, DC_BEAD, CRAM_RED);
+    for (k = 0; k < n; k++) put_glyph((unsigned char)(4 + k * 2),  15, DC_BEAD, CRAM_RED);
     n = (unsigned char)ur_score(&ur_g, 1);
-    for (k = 0; k < n; k++) put_glyph((unsigned char)(11 + k), 10, DC_BEAD, CRAM_RED);
+    for (k = 0; k < n; k++) put_glyph((unsigned char)(34 - k * 2), 15, DC_BEAD, CRAM_RED);
 }
 #else
 static void draw_static_board(void)
@@ -627,11 +661,17 @@ void plat_draw(unsigned char roll, const char *msg)
     draw_pieces();
 
     textcolor(COL_LABEL);
+#if CUSTOM_CHARSET
+    gotoxy(TURN_X, TURN_Y); cprintf("Turn: %s", ur_g.turn ? "Dark" : "Light");
+    gotoxy(SCORE_X, TURN_Y); cprintf("Home: L%u  D%u", (unsigned)ur_score(&ur_g, 0),
+                                     (unsigned)ur_score(&ur_g, 1));
+#else
     gotoxy(INFO_COL, 2); cprintf("Turn: %s", ur_g.turn ? "Dark" : "Light");
     gotoxy(INFO_COL, 4); cprintf("Light: %u", (unsigned)ur_score(&ur_g, 0));
     gotoxy(INFO_COL, 5); cprintf("Dark: %u ", (unsigned)ur_score(&ur_g, 1));
+#endif
     if (roll != NO_ROLL) {
-        textcolor(COL_TITLE); gotoxy(INFO_COL, 7); cprintf("Roll: %u  ", roll);
+        textcolor(COL_TITLE); gotoxy(ROLL_X, ROLL_Y); cprintf("Roll: %u  ", roll);
         draw_dice(roll);
     }
     if (msg) status(msg);
@@ -650,11 +690,9 @@ static void hilite_cell(unsigned char col, unsigned char row)
 #ifdef UR_CHARSET
     *(unsigned char *)(0xD800u + (unsigned int)celly(row) * 40 + cellx(col)) = 5;
 #elif CUSTOM_CHARSET
-    unsigned int o = (unsigned int)trow(row) * 40 + tcol(col);
-    *(unsigned char *)(0xD800u + o)      = 0x0D;
-    *(unsigned char *)(0xD800u + o + 1)  = 0x0D;
-    *(unsigned char *)(0xD800u + o + 40) = 0x0D;
-    *(unsigned char *)(0xD800u + o + 41) = 0x0D;
+    unsigned char *c = (unsigned char *)(0xD800u + (unsigned int)trow(row) * 40 + tcol(col));
+    unsigned char r;
+    for (r = 0; r < 4; r++, c += 40) c[0] = c[1] = c[2] = c[3] = 0x0D;
 #else
     *(unsigned char *)(0xD800u + (unsigned int)trow(row) * 40 + tcol(col)) = 5;
 #endif
@@ -683,12 +721,12 @@ int8_t plat_choose_move(unsigned char player, unsigned char roll)
             srcs[nsrc++] = pos;
     }
 
-    textcolor(COL_TITLE); gotoxy(INFO_COL, 7); cprintf("Roll: %u  ", roll);
+    textcolor(COL_TITLE); gotoxy(ROLL_X, ROLL_Y); cprintf("Roll: %u  ", roll);
     textcolor(COL_LABEL);
     for (i = 0; i < nsrc; i++) {
         pos = srcs[i];
         dest = (unsigned char)(pos + roll);
-        gotoxy(INFO_COL, (unsigned char)(9 + i));
+        gotoxy(LIST_X(i), LIST_Y(i));
         if (pos == UR_POS_START) cprintf("%u) ent->%u", i + 1, dest);
         else                     cprintf("%u) %u->%u", i + 1, pos, dest);
         if (dest == UR_POS_HOME)        cputs(" H");
@@ -742,7 +780,7 @@ static void draw_dice(unsigned char roll)
 {
     unsigned char i;
     for (i = 0; i < 4; i++)
-        put_glyph((unsigned char)(INFO_COL + i), 8,
+        put_glyph(DICE_X(i), DICE_Y,
                   (unsigned char)((i < roll) ? G_DIE1 : G_DIE0), COL_TITLE);
 }
 
@@ -753,7 +791,7 @@ static void dice_tumble(unsigned char roll)
     for (t = 0; t < 8; t++) {
         r = *(volatile unsigned char *)0xD012;   /* raster line = cheap entropy */
         for (i = 0; i < 4; i++)
-            put_glyph((unsigned char)(INFO_COL + i), 8,
+            put_glyph(DICE_X(i), DICE_Y,
                       (unsigned char)((r & (1u << i)) ? G_DIE1 : G_DIE0), COL_TITLE);
         wait_frames(3);
     }
@@ -1138,7 +1176,7 @@ static void run_and_show(bool ai1)
  * colours < 8, which stay hi-res. (No-op on the online ROM-charset build.) */
 static void title_banner(void)
 {
-#if CUSTOM_CHARSET && !defined(UR_CHARSET)
+#if CUSTOM_CHARSET && !defined(UR_CHARSET) && !defined(UR_ONLINE)  /* online: row 3 = server */
     unsigned char x, rose;
     *(unsigned char *)0xD022 = C_LBLUE;
     *(unsigned char *)0xD023 = C_BLACK;
@@ -1158,7 +1196,7 @@ static void title_banner(void)
  * can't show). Shapes/MC colours come from sprite_hw_init (board_setup). */
 static void title_sprites(void)
 {
-#ifndef UR_CHARSET
+#if !CUSTOM_CHARSET
     static const unsigned char sx[4] = { 116, 152, 188, 224 };
     unsigned char i;
     *(unsigned char *)0x07F8 = SPR_LIGHT;
@@ -1261,7 +1299,9 @@ int main(void)
     bordercolor(COL_BG);
     bgcolor(COL_BG);
     clrscr();                 /* let conio initialise the screen first */
+#if !(VIC_BANK3 && defined(UR_C64_TITLE))
     board_setup();            /* charset (+ sprite shapes on the sprite build) */
+#endif
 
 #if UR_SNDTEST   /* one-off: play every SFX in sequence (verify the SID) */
     clrscr();
@@ -1278,6 +1318,9 @@ int main(void)
 
 #ifdef UR_C64_TITLE
     title_splash();             /* the picture + hymn, once at boot */
+#if VIC_BANK3
+    board_setup();              /* after the splash: its bitmap shares $E000-$FF3F */
+#endif
 #endif
     for (;;) {
         clrscr();

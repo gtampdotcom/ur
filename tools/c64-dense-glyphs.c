@@ -2,6 +2,9 @@
 /*
  * Host tool: generate the C64 dense-board multicolor charset glyphs.
  *
+ * SUPERSEDED: the board now uses 4x4-char squares from tools/c64-board-glyphs.py.
+ * Kept for reference (the 2x2 motif maths).
+ *
  * The C64 local build (src/c64/main.c, CUSTOM_CHARSET) draws the Standard-of-Ur
  * board as 2x2 multicolor-char cells. Doing the SMS-style motif maths at runtime on
  * the 6510 made the binary overrun the charset RAM at $3800, so the glyph bytes are

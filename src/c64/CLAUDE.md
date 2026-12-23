@@ -3,25 +3,30 @@
 > **Status: horizontal "Standard of Ur" board + two-tone sprite tokens + SID sound
 > + FujiNet online.** Build variants of `src/c64/main.c`, picked with make flags:
 >
-> - **`make c64` (default, local) — ROM-charset board + SPRITE tokens.** The
->   **horizontal 3×8 H-board**: gold **rosette** / grey **lane** cells (ROM
->   reverse-space colour tiles) with round **two-tone hardware-sprite tokens**
->   (bone Light / brown Dark) via the **raster-interrupt multiplexer**
->   ([`mux.s`](mux.s)), plus tray beads and a green **move-destination highlight**.
->   Uses the ROM charset (no `$3800`), so text renders clean.
->   **⚠️ Why not the dense custom charset?** The game outgrew VIC bank 0: the program
->   reaches ~`$3B4C`, and a 2K custom charset needs `$3800`, so they collided —
->   `setup_charset` copied the font over the program's own code and the whole board
->   garbled. 13K program + 2K charset don't fit under `$4000`. So the default now
->   shares the online build's collision-free renderer. `CUSTOM_CHARSET` is `1` only
->   for the vertical `CHARSET=1` fallback (which fits under `$3800`), else `0`. The
->   dense-mosaic code (`dense_chars[]`, `tools/c64-dense-glyphs.c`) is retired /
->   `#if`'d out — reviving it needs a VIC-bank + screen relocation off conio.
-> - **`make c64 ONLINE=1` — FujiNet online (same renderer).** The default renderer
+> - **`make c64` (default, local) — the big carved board in VIC bank 3.** The
+>   horizontal 3×8 H-board drawn as **4×4 multicolour characters per square**
+>   (32×32 px, 256 px across): blue lapis tiles with a light-blue bevel on a black
+>   field, gold rosettes and eyes, white quincunx dots, and the tokens (white Light /
+>   red Dark) carved onto their squares. Tray beads above/below, the roll + four
+>   dice and the move list under the board, a green **move-destination highlight**
+>   (colour RAM). Glyphs come from
+>   [`tools/c64-board-glyphs.py`](../../tools/c64-board-glyphs.py) →
+>   `board_glyphs.h`: four sets of 16 chars at codes `0x80..0xBF` + a bead at `0xC0`.
+>   **Memory:** the program outgrew VIC bank 0 (a 2K charset at `$3800` collided
+>   with the code), so `setup_charset()` moves the VIC to **bank 3**: screen RAM
+>   `$C000`, charset `$F000` (RAM under the KERNAL; the lower-case ROM font is copied
+>   in first, since bank 3 has no ROM charset image), `$D018 = $0C`, and
+>   **HIBASE `$0288 = $C0`** so the KERNAL screen editor — and with it every cc65
+>   conio call — writes to `$C000`. `put_glyph` uses `SCREEN_BASE`. Keep the
+>   program + BSS below `$C000` (local ends ~`$5510`, online ~`$7A60`) and clear of
+>   cc65's stack at `$C800`. With the splash, `board_setup()` runs **after**
+>   `title_splash()`, whose bitmap shares `$E000-$FF3F`.
+> - **`make c64 ONLINE=1` — FujiNet online (same board).** The same bank-3 board
 >   plus `N:TCP` server-authoritative play (same wire protocol + server as the
 >   Atari/Adam): the lobby/profile menu, the AppKey profile, lobby host pickup.
->   fujinet-lib fills VIC bank 0 (another reason it uses the ROM charset). See
->   **FujiNet** below. Ships as `ur-online.prg` alongside the local `ur.prg`.
+>   See **FujiNet** below. Ships as `ur-online.prg` alongside the local `ur.prg`.
+>   The older ROM-charset + raster-multiplexed sprite renderer (`CUSTOM_CHARSET 0`,
+>   [`mux.s`](mux.s)) is still in the source, but no build selects it now.
 > - **`make c64 CHARSET=1` — charset fallback (vertical board).** A smaller vertical
 >   layout with a custom charset that DOES fit under `$3800`; the known-good baseline.
 >
@@ -29,13 +34,9 @@
 > `cgetc`/`kbhit` work natively. `make c64` → `build/c64/ur.prg` (run in VICE
 > `x64sc`; online needs FujiNet). Builds clean under cc65 2.18.
 >
-> **Why the local board drops the sprite multiplexer:** the SMS-dense look needs the
-> three rows adjacent (2×2 cells), but the 8-sprite multiplexer needs them ~56 raster
-> lines apart (a sprite is 21 px tall, 8 reused per row) — the two are incompatible.
-> The user chose the dense mosaic for the local showcase; the multiplexer lives on in
-> the online build. **Watch the binary size:** the program loads at `$0801` and grows
-> up toward the charset at `$3800` — keep it under `$3800` (the dense build ends
-> ~`$3549`) or `install_dense_glyphs`/`setup_charset` will overwrite the program.
+> **Why no sprite tokens:** the carved board needs the three rows adjacent, but the
+8-sprite multiplexer needs them ~56 raster lines apart (a sprite is 21 px tall, 8
+reused per row), so the tokens are charset squares instead.
 
 ## Title splash (`-DUR_C64_TITLE`)
 
@@ -43,12 +44,12 @@ With `src/c64/title_pic.h` present (`tools/c64-title.py`, see
 `art/title/SOURCES.md`) both builds open with a multicolour bitmap of the
 PixelLab ziggurat and logo while the hymn plays; any key goes to the text menu
 (the hymn is skipped as before). It is shown once, at boot. The picture is
-PackBits-coded in the program (~6 KB) and unpacked into **VIC bank 3**, clear of
-the program and of conio's `$0400` screen: bitmap at `$E000` (RAM under the
+PackBits-coded in the program (~6 KB) and unpacked into **VIC bank 3** (before the
+board charset is installed there): bitmap at `$E000` (RAM under the
 KERNAL — writes land in RAM, the VIC reads RAM), screen RAM at `$C000` (below
 cc65's stack at `$C800`), colour RAM at `$D800`. `title_splash()` saves and
 restores `$D011/$D016/$D018/$DD00` and calls `clrscr()` to repaint the colour
-RAM. Keep the program + BSS below `$C000` (online build ends ~`$73DA`).
+RAM. Keep the program + BSS below `$C000` (online build ends ~`$7A60`).
 
 ## Sprite multiplexer (`mux.s`)
 
@@ -117,20 +118,16 @@ pickup** (creator `0x0001`, appkey `6`), and a `/top` **leaderboard** over `N:HT
 - Built with `make c64 ONLINE=1`: `c64.mk` downloads `fujinet-c64-<ver>.lib` and adds
   `-DUR_ONLINE`. Frame timing uses the KERNAL jiffy ($A2), which keeps ticking under
   the sprite multiplexer (band 0 chains to the KERNAL IRQ).
-- **Memory:** fujinet-lib (~8K) makes the program fill VIC bank 0, leaving no room for
-  the 2K custom charset at `$3800` (the screen must stay at `$0400` for conio). So
-  **online builds use the ROM charset** — board cells become reverse-space **colour
-  tiles** (gold rosette / grey lane) instead of the custom star/dot glyphs; the
-  multicolor **sprite tokens are unchanged**. Local-only builds keep the custom
-  charset. (A future option: a custom linker config + relocated screen to keep both.)
+- **Memory:** fujinet-lib adds ~8K (the program ends ~`$7A60`). That no longer
+  matters for the board: both builds draw it from VIC bank 3 (screen `$C000`,
+  charset `$F000`), clear of the program.
 - **cc65 2.18 shim:** the prebuilt lib needs `c_sp`/`__bzero`/`__oserror` symbol
   aliases on an old cc65; `common.mk` auto-enables `src/atari/csp_compat.s` (plain
   6502, shared with the Atari) via `CSP_COMPAT`.
-- **Tested:** builds, boots to the lobby menu, local play renders (tiles + sprites),
+- **Tested:** builds, boots to the lobby menu, local play renders the big board,
   and the Online option fails the connection **gracefully** in VICE (no FujiNet:
   `network_open` → "Connect failed"). Full cross-play needs **FujiNet(-PC) + the Ur
-  server**, same as the Atari. The `CHARSET=1 ONLINE=1` build runs online with no
-  raster IRQ — the safest option if the sprite build's IEC/raster timing ever fights.
+  server**, same as the Atari. Neither build runs a raster IRQ any more.
 
 ## Build & run (target)
 
