@@ -21,6 +21,20 @@
 > (z88dk `joystick()`/`coleco_joypad`: keypad digits pick menu/move numbers, FIRE
 > rolls). Local play only; fits the CV's **1 KB RAM**. See **ColecoVision** below.
 
+## Title splash (`-DUR_TMS_TITLE`, Adam + ColecoVision)
+
+With `src/adam/title_pic.h` present (`tools/tms-title.py`, see
+`art/title/SOURCES.md`) both builds open with a Graphics II picture of the
+PixelLab ziggurat and logo while the hymn plays; when it ends or a key / FIRE
+skips it, the text menu takes over. `title_splash()` unpacks the PackBits
+pattern and colour tables straight into VRAM (`0x0000` / `0x2000`: runs via
+`vdp_vfill`, literals via `vdp_vwrite` from ROM, so no RAM buffer — the CV has
+1 KB). z88dk's mode 2 gives every screen cell its own pattern, so the name
+table is untouched and the menu's `clrscr()` redraws over it. On the Adam a
+key left in EOS from boot skipped the hymn (and the splash) at once under
+MAME, so the splash shows for a moment and drains one keyboard read first.
+Adds ~5.6 KB; the cartridge is ~21 KB of its 32 KB.
+
 ## Sound (SN76489)
 
 `src/adam/sound.c` drives the TI SN76489 PSG directly via I/O **port 0xFF**

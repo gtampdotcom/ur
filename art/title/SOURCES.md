@@ -14,6 +14,7 @@ converted to a C header by `tools/title-art.py`:
     tools/title-logo.py pc      art/title/genesis.png build/title-pc.png
     tools/title-pc.py           build/title-pc.png    src/common/title_pc.h
     tools/c64-title.py          art/title/c64.png     src/c64/title_pic.h
+    tools/tms-title.py          art/title/tms.png     src/adam/title_pic.h
 
 If a header is missing, the port's build falls back to its plain text title
 (`-DUR_SMS_TITLE` / `-DUR_GG_TITLE` / `-DUR_GENESIS_TITLE` are set only when
@@ -34,6 +35,7 @@ text over the picture gets a dark outline.
 | `genesis.png` | Genesis 320x224 | `18710753-5fae-4892-8cab-3d1ec8964696` | `create_image_pixen`. 29 colours, split over PAL2/PAL3/PAL1; 788 tiles before the logo, 860 with it. |
 | `gg.png` | Game Gear 160x144 | `9c83d7a7-10b1-44cc-9bb7-27bf6fdd0308` | `create_image_pixen`. title-logo.py cuts it to 11 colours in 12-bit (GG) colour before stamping the logo (stacked "THE ROYAL / GAME OF" beside a 2x "UR"); 16 colours, 322 tiles. |
 | `c64.png` | C64 160x100 (rows doubled to multicolour 160x200) | `2e5b0ee5-b331-450a-9504-4a11cebdff70`, candidate 2 of 4 | `create_image_pro`, palette = the 16 C64 (Pepto) colours; `genesis.png` as the composition reference. c64-title.py stamps the stacked logo and fits each 4x8 cell to background + 3 colours (~430 pixels remapped). |
+| `tms.png` | Adam / ColecoVision 128x96 (doubled to 256x192 Graphics II) | `23b99a76-7230-4028-a454-37c7d99a03b2`, candidate 4 of 4 | `create_image_pro`, palette = the 15 TMS9918 colours; `genesis.png` as the composition reference. tms-title.py stamps the logo at full resolution and keeps the best 2 colours per 8x1 row (~900 pixels remapped). |
 | `font-atlas.png` | logo letters | `080b20b1-0f41-4f6c-9431-91785085e2cf` | `create_font`, 16px Bold slab-serif ("Ur Royal Gold"); black glyphs, coloured by title-logo.py. |
 
 With the logo the SMS picture is 13 colours and 407 tiles, leaving 41 tiles for

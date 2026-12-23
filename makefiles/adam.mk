@@ -16,8 +16,12 @@ EOSLIB_SRC  := $(LIB_DIR)/eoslib
 EOSLIB      := $(EOSLIB_SRC)/eos.lib
 EOSLIB_REPO := https://github.com/tschak909/eoslib.git
 
+# The PixelLab title splash (tools/tms-title.py -> src/adam/title_pic.h), shared
+# by the Adam and ColecoVision builds.
+TMS_TITLE := $(if $(wildcard $(SRC_DIR)/adam/title_pic.h),-DUR_TMS_TITLE)
+
 # z88dk's -l takes the library filename WITH the .lib extension (unlike gcc/cc65).
-ADAM_FLAGS  := +coleco -subtype=adam -I$(ADAM_FNLIB_DIR) -I$(SRC_DIR)/adam $(COMMON_INC)
+ADAM_FLAGS  := +coleco -subtype=adam $(TMS_TITLE) -I$(ADAM_FNLIB_DIR) -I$(SRC_DIR)/adam $(COMMON_INC)
 
 .PHONY: adam
 adam: $(ADAM_LIB) $(EOSLIB) | $(ADAM_OUT) ## Build the Coleco Adam target (z88dk)
@@ -64,7 +68,7 @@ $(ADAM_OUT):
 # FIRE button), and we link neither eos.lib nor fujinet-adam.lib. +coleco (no
 # adam subtype) + -create-app packages a cartridge .rom.
 COLECO_OUT     := $(BUILD_DIR)/coleco
-COLECO_FLAGS   := +coleco -DUR_COLECO -I$(SRC_DIR)/adam $(COMMON_INC)
+COLECO_FLAGS   := +coleco -DUR_COLECO $(TMS_TITLE) -I$(SRC_DIR)/adam $(COMMON_INC)
 COLECO_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/adam/*.c)
 
 .PHONY: coleco

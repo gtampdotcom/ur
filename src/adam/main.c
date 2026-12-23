@@ -862,6 +862,45 @@ static void online_game(void)
 
 #endif /* !UR_COLECO (online block) */
 
+#ifdef UR_TMS_TITLE
+/* ---- title splash: the PixelLab ziggurat (art/title/SOURCES.md) ------------- *
+ * Shown once at boot while the hymn plays; when it ends (or a key/FIRE skips it)
+ * the text menu takes over. tools/tms-title.py packs the Graphics II pattern and
+ * colour tables (PackBits); runs go straight to VRAM with vdp_vfill and literals
+ * with vdp_vwrite. z88dk's mode 2 names each screen cell its own pattern, so the
+ * name table needs no change, and the menu's clrscr() redraws the cells after. */
+#include "title_pic.h"
+static void unpack_vram(const unsigned char *p, unsigned int len, unsigned int addr)
+{
+    const unsigned char *e = p + len;
+    unsigned char n;
+    while (p < e) {
+        n = *p++;
+        if (n < 128) { vdp_vwrite((void *)p, addr, n + 1); p += n + 1; addr += n + 1; }
+        else         { vdp_vfill(addr, *p++, n - 126); addr += n - 126; }
+    }
+}
+static void title_splash(void)
+{
+    hide_sprites();
+    textbackground(BLACK);
+    clrscr();
+    bordercolor(BLACK);
+    unpack_vram(title_pat, TITLE_PAT_LEN, 0x0000);   /* pattern generator */
+    unpack_vram(title_col, TITLE_COL_LEN, 0x2000);   /* colour table      */
+    settle(); settle();                               /* always seen a moment */
+#ifndef UR_COLECO
+    /* Drain a key EOS may still hold from boot: it would skip the hymn (and
+     * the splash with it) the instant play_hymn polls the keyboard. */
+    eos_start_read_keyboard();
+    settle();
+    (void)kbd_poll();
+#endif
+    play_hymn();                                      /* once; skippable   */
+    bordercolor(COL_BG);
+}
+#endif
+
 int main(void)
 {
     unsigned char key;
@@ -894,6 +933,9 @@ int main(void)
     for (;;) settle();
 #endif
 
+#ifdef UR_TMS_TITLE
+    title_splash();                 /* the picture + hymn, once at boot */
+#endif
     for (;;) {
         hide_sprites();             /* no board tokens on the menu */
         textbackground(COL_BG);
