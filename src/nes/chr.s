@@ -194,260 +194,323 @@
 .byte $00,$00,$00,$00,$00,$00,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $5F plane0
 .byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $60 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $61 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $62 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $63 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $64 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $65 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $66 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $67 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $68 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $69 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6A plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6B plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6C plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6D plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6E plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C3,$C7,$C7  ; tile $60 plane0
+.byte $00,$00,$3F,$3F,$3F,$3C,$38,$38
+.byte $FF,$FF,$00,$00,$00,$80,$C0,$C0  ; tile $61 plane0
+.byte $00,$00,$FF,$FF,$FF,$7F,$3F,$3F
+.byte $FF,$FF,$00,$00,$00,$07,$0F,$0F  ; tile $62 plane0
+.byte $00,$00,$FF,$FF,$FF,$F8,$F0,$F0
+.byte $FC,$FC,$00,$00,$00,$00,$80,$80  ; tile $63 plane0
+.byte $00,$00,$FC,$FC,$FC,$FC,$7C,$7C
+.byte $C7,$C3,$C0,$C0,$C0,$C0,$C0,$C0  ; tile $64 plane0
+.byte $38,$3C,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $C0,$80,$00,$00,$03,$07,$0F,$0F  ; tile $65 plane0
+.byte $3F,$7F,$FF,$FF,$FC,$F8,$F0,$F0
+.byte $0F,$07,$00,$00,$00,$80,$C0,$C0  ; tile $66 plane0
+.byte $F0,$F8,$FF,$FF,$FF,$7F,$3F,$3F
+.byte $80,$00,$00,$00,$00,$00,$00,$00  ; tile $67 plane0
+.byte $7C,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C0,$C0,$C0,$C0,$C3,$C7,$C7,$C7  ; tile $68 plane0
+.byte $3F,$3F,$3F,$3F,$3C,$38,$38,$38
+.byte $07,$03,$00,$00,$80,$C0,$C0,$C0  ; tile $69 plane0
+.byte $F8,$FC,$FF,$FF,$7F,$3F,$3F,$3F
+.byte $80,$00,$00,$00,$07,$0F,$0F,$0F  ; tile $6A plane0
+.byte $7F,$FF,$FF,$FF,$F8,$F0,$F0,$F0
+.byte $00,$00,$00,$00,$00,$80,$80,$80  ; tile $6B plane0
+.byte $FC,$FC,$FC,$FC,$FC,$7C,$7C,$7C
+.byte $C3,$C0,$C0,$C0,$C0,$C0,$00,$00  ; tile $6C plane0
+.byte $3C,$3F,$3F,$3F,$3F,$3F,$00,$00
+.byte $80,$00,$00,$00,$00,$00,$00,$00  ; tile $6D plane0
+.byte $7F,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $07,$00,$00,$00,$00,$00,$00,$00  ; tile $6E plane0
+.byte $F8,$FF,$FF,$FF,$FF,$FF,$00,$00
 .byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $6F plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C1,$C3  ; tile $70 plane0
+.byte $00,$00,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $FF,$FF,$00,$07,$3F,$FF,$FF,$FC  ; tile $71 plane0
+.byte $00,$00,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$00,$80,$F0,$FC,$FE,$FF  ; tile $72 plane0
+.byte $00,$00,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FC,$FC,$00,$00,$00,$00,$00,$00  ; tile $73 plane0
+.byte $00,$00,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C7,$C7,$CF,$CF,$CF,$DF,$DE,$DE  ; tile $74 plane0
+.byte $3F,$3F,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $E0,$C0,$80,$07,$0F,$1F,$1F,$1F  ; tile $75 plane0
+.byte $FF,$FF,$FF,$F8,$F0,$E0,$E0,$E0
+.byte $1F,$0F,$07,$83,$C3,$E3,$E1,$E1  ; tile $76 plane0
+.byte $FF,$FF,$FF,$7F,$3F,$1F,$1F,$1F
+.byte $80,$80,$C0,$C0,$C0,$E0,$E0,$E0  ; tile $77 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $DF,$CF,$CF,$CF,$C7,$C7,$C3,$C1  ; tile $78 plane0
+.byte $3F,$3F,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $1F,$0F,$07,$80,$C0,$E0,$FC,$FF  ; tile $79 plane0
+.byte $E0,$F0,$F8,$FF,$FF,$FF,$FF,$FF
+.byte $E3,$C3,$83,$07,$0F,$1F,$FF,$FE  ; tile $7A plane0
+.byte $1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF
+.byte $E0,$C0,$C0,$C0,$80,$80,$00,$00  ; tile $7B plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C0,$C0,$C0,$C0,$C0,$C0,$00,$00  ; tile $7C plane0
+.byte $3F,$3F,$3F,$3F,$3F,$3F,$00,$00
+.byte $FF,$3F,$07,$00,$00,$00,$00,$00  ; tile $7D plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FC,$F0,$80,$00,$00,$00,$00,$00  ; tile $7E plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C3,$C3  ; tile $7F plane0
+.byte $00,$00,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $FF,$FF,$03,$07,$07,$07,$87,$E7  ; tile $80 plane0
+.byte $00,$00,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$00,$80,$80,$80,$87,$9F  ; tile $81 plane0
+.byte $00,$00,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $C3,$C1,$C1,$C0,$C0,$DF,$FF,$FF  ; tile $82 plane0
+.byte $3F,$3F,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $F7,$F7,$FF,$FF,$3F,$FF,$FF,$FF  ; tile $83 plane0
+.byte $FF,$FF,$FF,$FF,$F8,$F0,$F0,$F0
+.byte $BF,$BE,$FE,$FC,$F0,$FF,$FF,$FF  ; tile $84 plane0
+.byte $FF,$FF,$FF,$FF,$7F,$3F,$3F,$3F
+.byte $00,$00,$00,$00,$00,$E0,$F0,$F0  ; tile $85 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $DF,$C0,$C0,$C1,$C1,$C3,$C3,$C3  ; tile $86 plane0
+.byte $3F,$3F,$3F,$3F,$3F,$3F,$3F,$3F
+.byte $FF,$3F,$FF,$FF,$F7,$F7,$E7,$87  ; tile $87 plane0
+.byte $F0,$F8,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$F0,$FC,$FE,$BE,$BF,$9F,$87  ; tile $88 plane0
+.byte $3F,$7F,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $E0,$00,$00,$00,$00,$00,$00,$00  ; tile $89 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $07,$07,$07,$03,$00,$00,$00,$00  ; tile $8A plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $80,$80,$80,$00,$00,$00,$00,$00  ; tile $8B plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C0,$C1  ; tile $8C plane0
+.byte $00,$00,$3F,$3F,$3E,$3C,$38,$30
+.byte $FF,$FF,$00,$00,$1F,$7F,$FF,$FF  ; tile $8D plane0
+.byte $00,$00,$E0,$80,$00,$00,$00,$00
+.byte $FF,$FF,$00,$00,$E0,$F8,$FC,$FE  ; tile $8E plane0
+.byte $00,$00,$1F,$07,$01,$00,$00,$00
+.byte $FC,$FC,$00,$00,$00,$00,$00,$00  ; tile $8F plane0
+.byte $00,$00,$FC,$FC,$FC,$FC,$7C,$3C
+.byte $C3,$C7,$C7,$CF,$CF,$CF,$CF,$CF  ; tile $90 plane0
+.byte $30,$20,$20,$00,$00,$00,$00,$00
+.byte $FF,$FF,$FF,$FF,$FC,$F8,$F0,$F0  ; tile $91 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $FF,$FF,$FF,$FF,$FF,$7F,$3F,$3F  ; tile $92 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$80,$80,$C0,$C0,$C0,$C0,$C0  ; tile $93 plane0
+.byte $3C,$1C,$1C,$0C,$0C,$0C,$0C,$0C
+.byte $CF,$CF,$CF,$C7,$C7,$C3,$C1,$C0  ; tile $94 plane0
+.byte $00,$00,$00,$20,$20,$30,$30,$38
+.byte $F8,$FC,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $95 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $7F,$FF,$FF,$FF,$FF,$FF,$FE,$FC  ; tile $96 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $C0,$C0,$C0,$80,$80,$00,$00,$00  ; tile $97 plane0
+.byte $0C,$0C,$0C,$1C,$1C,$3C,$3C,$7C
+.byte $C0,$C0,$C0,$C0,$C0,$C0,$00,$00  ; tile $98 plane0
+.byte $3C,$3E,$3F,$3F,$3F,$3F,$00,$00
+.byte $7F,$1F,$00,$00,$00,$00,$00,$00  ; tile $99 plane0
+.byte $00,$00,$80,$E0,$FF,$FF,$00,$00
+.byte $F8,$E0,$00,$00,$00,$00,$00,$00  ; tile $9A plane0
+.byte $00,$01,$07,$1F,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C1,$C3,$C7  ; tile $9B plane0
+.byte $00,$00,$3F,$3F,$3F,$3E,$3C,$38
+.byte $FF,$FF,$07,$3F,$FF,$E0,$80,$00  ; tile $9C plane0
+.byte $00,$00,$F8,$C0,$00,$00,$00,$00
+.byte $FF,$FF,$80,$F0,$FC,$1E,$07,$03  ; tile $9D plane0
+.byte $00,$00,$7F,$0F,$03,$01,$00,$00
+.byte $FC,$FC,$00,$00,$00,$00,$00,$80  ; tile $9E plane0
+.byte $00,$00,$FC,$FC,$FC,$FC,$FC,$7C
+.byte $CE,$CC,$DC,$D8,$D8,$F8,$F8,$F8  ; tile $9F plane0
+.byte $30,$30,$20,$20,$20,$00,$00,$00
+.byte $00,$00,$00,$00,$03,$07,$0F,$0F  ; tile $A0 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $01,$00,$00,$00,$00,$80,$C0,$C0  ; tile $A1 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $C0,$C0,$E0,$60,$60,$70,$70,$70  ; tile $A2 plane0
+.byte $3C,$3C,$1C,$1C,$1C,$0C,$0C,$0C
+.byte $F8,$D8,$D8,$DC,$CC,$CE,$C7,$C3  ; tile $A3 plane0
+.byte $00,$20,$20,$20,$30,$30,$38,$3C
+.byte $07,$03,$00,$00,$00,$00,$00,$80  ; tile $A4 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $80,$00,$00,$00,$00,$01,$03,$07  ; tile $A5 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $70,$60,$60,$E0,$C0,$C0,$80,$00  ; tile $A6 plane0
+.byte $0C,$1C,$1C,$1C,$3C,$3C,$7C,$FC
+.byte $C1,$C0,$C0,$C0,$C0,$C0,$00,$00  ; tile $A7 plane0
+.byte $3E,$3F,$3F,$3F,$3F,$3F,$00,$00
+.byte $E0,$FF,$3F,$07,$00,$00,$00,$00  ; tile $A8 plane0
+.byte $00,$00,$C0,$F8,$FF,$FF,$00,$00
+.byte $1E,$FC,$F0,$80,$00,$00,$00,$00  ; tile $A9 plane0
+.byte $01,$03,$0F,$7F,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C3,$C7,$C7  ; tile $AA plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FC,$F8,$F8
+.byte $FF,$FF,$00,$00,$00,$80,$C0,$C0  ; tile $AB plane0
+.byte $FF,$FF,$FF,$FF,$FF,$7F,$3F,$3F
+.byte $FF,$FF,$00,$00,$00,$07,$0F,$0F  ; tile $AC plane0
+.byte $FF,$FF,$FF,$FF,$FF,$F8,$F0,$F0
+.byte $FC,$FC,$0C,$0C,$0C,$0C,$8C,$8C  ; tile $AD plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$7C,$7C
+.byte $C7,$C3,$C0,$C0,$C0,$C0,$C0,$C0  ; tile $AE plane0
+.byte $F8,$FC,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $8C,$0C,$0C,$0C,$0C,$0C,$0C,$0C  ; tile $AF plane0
+.byte $7C,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C0,$C0,$C0,$C0,$C3,$C7,$C7,$C7  ; tile $B0 plane0
+.byte $FF,$FF,$FF,$FF,$FC,$F8,$F8,$F8
+.byte $0C,$0C,$0C,$0C,$0C,$8C,$8C,$8C  ; tile $B1 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$7C,$7C,$7C
+.byte $C3,$C0,$C0,$C0,$FF,$FF,$00,$00  ; tile $B2 plane0
+.byte $FC,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $80,$00,$00,$00,$FF,$FF,$00,$00  ; tile $B3 plane0
+.byte $7F,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $07,$00,$00,$00,$FF,$FF,$00,$00  ; tile $B4 plane0
+.byte $F8,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $0C,$0C,$0C,$0C,$FC,$FC,$00,$00  ; tile $B5 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C1,$C3  ; tile $B6 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$00,$07,$3F,$FF,$FF,$FC  ; tile $B7 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$00,$80,$F0,$FC,$FE,$FF  ; tile $B8 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FC,$FC,$0C,$0C,$0C,$0C,$0C,$0C  ; tile $B9 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C7,$C7,$CF,$CF,$CF,$DF,$DE,$DE  ; tile $BA plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $8C,$8C,$CC,$CC,$CC,$EC,$EC,$EC  ; tile $BB plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $DF,$CF,$CF,$CF,$C7,$C7,$C3,$C1  ; tile $BC plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $EC,$CC,$CC,$CC,$8C,$8C,$0C,$0C  ; tile $BD plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $C0,$C0,$C0,$C0,$FF,$FF,$00,$00  ; tile $BE plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FF,$3F,$07,$00,$FF,$FF,$00,$00  ; tile $BF plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FC,$F0,$80,$00,$FF,$FF,$00,$00  ; tile $C0 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C3,$C3  ; tile $C1 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$03,$07,$07,$07,$87,$E7  ; tile $C2 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $FF,$FF,$00,$80,$80,$80,$87,$9F  ; tile $C3 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $C3,$C1,$C1,$C0,$C0,$DF,$FF,$FF  ; tile $C4 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $0C,$0C,$0C,$0C,$0C,$EC,$FC,$FC  ; tile $C5 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $DF,$C0,$C0,$C1,$C1,$C3,$C3,$C3  ; tile $C6 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+.byte $EC,$0C,$0C,$0C,$0C,$0C,$0C,$0C  ; tile $C7 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$FC
+.byte $07,$07,$07,$03,$FF,$FF,$00,$00  ; tile $C8 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $80,$80,$80,$00,$FF,$FF,$00,$00  ; tile $C9 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C0,$C0,$C1  ; tile $CA plane0
+.byte $FF,$FF,$FF,$FF,$FE,$FC,$F8,$F0
+.byte $FF,$FF,$00,$00,$1F,$7F,$FF,$FF  ; tile $CB plane0
+.byte $FF,$FF,$E0,$80,$00,$00,$00,$00
+.byte $FF,$FF,$00,$00,$E0,$F8,$FC,$FE  ; tile $CC plane0
+.byte $FF,$FF,$1F,$07,$01,$00,$00,$00
+.byte $FC,$FC,$0C,$0C,$0C,$0C,$0C,$0C  ; tile $CD plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$7C,$3C
+.byte $C3,$C7,$C7,$CF,$CF,$CF,$CF,$CF  ; tile $CE plane0
+.byte $F0,$E0,$E0,$C0,$C0,$C0,$C0,$C0
+.byte $0C,$8C,$8C,$CC,$CC,$CC,$CC,$CC  ; tile $CF plane0
+.byte $3C,$1C,$1C,$0C,$0C,$0C,$0C,$0C
+.byte $CF,$CF,$CF,$C7,$C7,$C3,$C1,$C0  ; tile $D0 plane0
+.byte $C0,$C0,$C0,$E0,$E0,$F0,$F0,$F8
+.byte $CC,$CC,$CC,$8C,$8C,$0C,$0C,$0C  ; tile $D1 plane0
+.byte $0C,$0C,$0C,$1C,$1C,$3C,$3C,$7C
+.byte $C0,$C0,$C0,$C0,$FF,$FF,$00,$00  ; tile $D2 plane0
+.byte $FC,$FE,$FF,$FF,$FF,$FF,$00,$00
+.byte $7F,$1F,$00,$00,$FF,$FF,$00,$00  ; tile $D3 plane0
+.byte $00,$00,$80,$E0,$FF,$FF,$00,$00
+.byte $F8,$E0,$00,$00,$FF,$FF,$00,$00  ; tile $D4 plane0
+.byte $00,$01,$07,$1F,$FF,$FF,$00,$00
+.byte $FF,$FF,$C0,$C0,$C0,$C1,$C3,$C7  ; tile $D5 plane0
+.byte $FF,$FF,$FF,$FF,$FF,$FE,$FC,$F8
+.byte $FF,$FF,$07,$3F,$FF,$E0,$80,$00  ; tile $D6 plane0
+.byte $FF,$FF,$F8,$C0,$00,$00,$00,$00
+.byte $FF,$FF,$80,$F0,$FC,$1E,$07,$03  ; tile $D7 plane0
+.byte $FF,$FF,$7F,$0F,$03,$01,$00,$00
+.byte $FC,$FC,$0C,$0C,$0C,$0C,$0C,$8C  ; tile $D8 plane0
+.byte $FC,$FC,$FC,$FC,$FC,$FC,$FC,$7C
+.byte $CE,$CC,$DC,$D8,$D8,$F8,$F8,$F8  ; tile $D9 plane0
+.byte $F0,$F0,$E0,$E0,$E0,$C0,$C0,$C0
+.byte $CC,$CC,$EC,$6C,$6C,$7C,$7C,$7C  ; tile $DA plane0
+.byte $3C,$3C,$1C,$1C,$1C,$0C,$0C,$0C
+.byte $F8,$D8,$D8,$DC,$CC,$CE,$C7,$C3  ; tile $DB plane0
+.byte $C0,$E0,$E0,$E0,$F0,$F0,$F8,$FC
+.byte $7C,$6C,$6C,$EC,$CC,$CC,$8C,$0C  ; tile $DC plane0
+.byte $0C,$1C,$1C,$1C,$3C,$3C,$7C,$FC
+.byte $C1,$C0,$C0,$C0,$FF,$FF,$00,$00  ; tile $DD plane0
+.byte $FE,$FF,$FF,$FF,$FF,$FF,$00,$00
+.byte $E0,$FF,$3F,$07,$FF,$FF,$00,$00  ; tile $DE plane0
+.byte $00,$00,$C0,$F8,$FF,$FF,$00,$00
+.byte $1E,$FC,$F0,$80,$FF,$FF,$00,$00  ; tile $DF plane0
+.byte $01,$03,$0F,$7F,$FF,$FF,$00,$00
+.byte $00,$3C,$7E,$7E,$7E,$7E,$3C,$00  ; tile $E0 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$3C,$66,$42,$42,$66,$3C,$00  ; tile $E1 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E2 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E3 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E4 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E5 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E6 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E7 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E8 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $E9 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $EA plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $EB plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $EC plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $ED plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $EE plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $EF plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F0 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F1 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F2 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F3 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F4 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F5 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F6 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F7 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F8 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $F9 plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FA plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FB plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FC plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FD plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FE plane0
+.byte $00,$00,$00,$00,$00,$00,$00,$00
+.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $FF plane0
 .byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $70 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $71 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $72 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $73 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $74 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $75 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $76 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $77 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $78 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $79 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7A plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7B plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7C plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7D plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7E plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $7F plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $80 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $81 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $82 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $83 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $84 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $85 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $86 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $87 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $88 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $89 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8A plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8B plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8C plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8D plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8E plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $8F plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $90 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $91 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $92 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $93 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $94 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $95 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $96 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $97 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $98 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $99 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9A plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9B plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9C plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9D plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9E plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $9F plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A0 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A1 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A2 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A3 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A4 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A5 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A6 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A7 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A8 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $A9 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AA plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AB plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AC plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AD plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AE plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $AF plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B0 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B1 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B2 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B3 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B4 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B5 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B6 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B7 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B8 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $B9 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BA plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BB plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BC plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BD plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BE plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$00,$00,$00,$00,$00  ; tile $BF plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$0F,$07,$03,$4F,$6F,$7C,$7C  ; tile $C0 plane0
-.byte $00,$00,$00,$00,$00,$00,$03,$03
-.byte $00,$F0,$E0,$C0,$F2,$F6,$3E,$3E  ; tile $C1 plane0
-.byte $00,$00,$00,$00,$00,$00,$C0,$C0
-.byte $7C,$7C,$6F,$4F,$03,$07,$0F,$00  ; tile $C2 plane0
-.byte $03,$03,$00,$00,$00,$00,$00,$00
-.byte $3E,$3E,$F6,$F2,$C0,$E0,$F0,$00  ; tile $C3 plane0
-.byte $C0,$C0,$00,$00,$00,$00,$00,$00
-.byte $00,$0F,$1F,$38,$70,$60,$60,$60  ; tile $C4 plane0
-.byte $00,$00,$00,$00,$00,$01,$03,$07
-.byte $00,$F0,$F8,$1C,$0E,$06,$06,$06  ; tile $C5 plane0
-.byte $00,$00,$00,$00,$00,$80,$C0,$E0
-.byte $60,$60,$60,$70,$38,$1F,$0F,$00  ; tile $C6 plane0
-.byte $07,$03,$01,$00,$00,$00,$00,$00
-.byte $06,$06,$06,$0E,$1C,$F8,$F0,$00  ; tile $C7 plane0
-.byte $E0,$C0,$80,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$1C,$1C,$1C,$00,$01  ; tile $C8 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$00,$00,$1C,$1C,$1C,$00,$C0  ; tile $C9 plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $01,$01,$00,$1C,$1C,$1C,$00,$00  ; tile $CA plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $C0,$C0,$00,$1C,$1C,$1C,$00,$00  ; tile $CB plane0
-.byte $00,$00,$00,$00,$00,$00,$00,$00
-.byte $00,$0F,$1F,$3F,$7F,$7C,$78,$78  ; tile $CC plane0
-.byte $00,$00,$00,$00,$00,$03,$07,$07
-.byte $00,$F0,$F8,$FC,$FE,$3E,$1E,$1E  ; tile $CD plane0
-.byte $00,$00,$00,$00,$00,$C0,$E0,$E0
-.byte $78,$78,$7C,$7F,$3F,$1F,$0F,$00  ; tile $CE plane0
-.byte $07,$07,$03,$00,$00,$00,$00,$00
-.byte $1E,$1E,$3E,$FE,$FC,$F8,$F0,$00  ; tile $CF plane0
-.byte $E0,$E0,$C0,$00,$00,$00,$00,$00
-.byte $00,$0F,$1F,$3F,$7F,$7C,$78,$78  ; tile $D0 plane0
-.byte $00,$00,$00,$00,$00,$03,$07,$07
-.byte $00,$F0,$F8,$FC,$FE,$3E,$1E,$1E  ; tile $D1 plane0
-.byte $00,$00,$00,$00,$00,$C0,$E0,$E0
-.byte $78,$78,$7C,$7F,$3F,$1F,$0F,$00  ; tile $D2 plane0
-.byte $07,$07,$03,$00,$00,$00,$00,$00
-.byte $1E,$1E,$3E,$FE,$FC,$F8,$F0,$00  ; tile $D3 plane0
-.byte $E0,$E0,$C0,$00,$00,$00,$00,$00
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$FC,$FC  ; tile $D4 plane0
-.byte $FF,$F0,$F8,$FC,$B0,$90,$83,$83
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$3F,$3F  ; tile $D5 plane0
-.byte $FF,$0F,$1F,$3F,$0D,$09,$C1,$C1
-.byte $FC,$FC,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $D6 plane0
-.byte $83,$83,$90,$B0,$FC,$F8,$F0,$FF
-.byte $3F,$3F,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $D7 plane0
-.byte $C1,$C1,$09,$0D,$3F,$1F,$0F,$FF
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $D8 plane0
-.byte $FF,$FF,$FF,$E3,$E3,$E3,$FF,$FE
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $D9 plane0
-.byte $FF,$FF,$FF,$E3,$E3,$E3,$FF,$3F
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $DA plane0
-.byte $FE,$FE,$FF,$E3,$E3,$E3,$FF,$FF
-.byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF  ; tile $DB plane0
-.byte $3F,$3F,$FF,$E3,$E3,$E3,$FF,$FF
-.byte $FF,$FF,$FF,$FF,$FF,$FE,$FC,$F8  ; tile $DC plane0
-.byte $FF,$F0,$E0,$C7,$8F,$9F,$9F,$9F
-.byte $FF,$FF,$FF,$FF,$FF,$7F,$3F,$1F  ; tile $DD plane0
-.byte $FF,$0F,$07,$E3,$F1,$F9,$F9,$F9
-.byte $F8,$FC,$FE,$FF,$FF,$FF,$FF,$FF  ; tile $DE plane0
-.byte $9F,$9F,$9F,$8F,$C7,$E0,$F0,$FF
-.byte $1F,$3F,$7F,$FF,$FF,$FF,$FF,$FF  ; tile $DF plane0
-.byte $F9,$F9,$F9,$F1,$E3,$07,$0F,$FF
-.res 512
