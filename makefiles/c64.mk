@@ -6,6 +6,10 @@ C64_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(NET_SOURCES) \
                $(wildcard $(SRC_DIR)/c64/*.c) $(wildcard $(SRC_DIR)/c64/*.s)
 
 C64_FLAGS   := -t c64 -O -I$(SRC_DIR)/c64 $(COMMON_INC)
+# The PixelLab title splash (tools/c64-title.py -> src/c64/title_pic.h).
+ifneq ($(wildcard $(SRC_DIR)/c64/title_pic.h),)
+C64_FLAGS   += -DUR_C64_TITLE
+endif
 # local build emits ur.prg; the ONLINE=1 block below overrides it to ur-online.prg
 C64_PRG     := ur.prg
 # `make c64 CHARSET=1` builds the charset board (no sprites/raster IRQ) fallback.

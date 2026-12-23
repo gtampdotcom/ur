@@ -1195,6 +1195,65 @@ static void play_hymn(void)
     snd_silence();
 }
 
+#ifdef UR_C64_TITLE
+/* ---- title splash: the PixelLab ziggurat (art/title/SOURCES.md) ------------- *
+ * A multicolour bitmap shown once at boot while the hymn plays; any key goes on
+ * to the text menu. It lives in VIC bank 3, clear of the program: bitmap at
+ * $E000 (RAM under the KERNAL ROM: writes land in RAM, and the VIC always reads
+ * RAM), screen RAM at $C000 (below cc65's stack at $C800), colour RAM at $D800.
+ * tools/c64-title.py packs the 10000 bytes into title_pic.h (PackBits). */
+#include "title_pic.h"
+static unsigned char *t_dst;
+static unsigned int   t_left;
+static unsigned char  t_seg;
+static void t_out(unsigned char v)
+{
+    static unsigned char *const base[3] = { (unsigned char *)0xE000u,
+        (unsigned char *)0xC000u, (unsigned char *)0xD800u };
+    static const unsigned int len[3] = { 8000u, 1000u, 1000u };
+    if (t_left == 0) {
+        if (t_seg == 3) return;
+        t_dst = base[t_seg]; t_left = len[t_seg]; t_seg++;
+    }
+    *t_dst++ = v;
+    t_left--;
+}
+static void title_splash(void)
+{
+    const unsigned char *p = title_pic, *e = title_pic + TITLE_PIC_LEN;
+    unsigned char n, v;
+    unsigned char d011 = *(unsigned char *)0xD011, d016 = *(unsigned char *)0xD016;
+    unsigned char d018 = *(unsigned char *)0xD018, dd00 = *(unsigned char *)0xDD00;
+
+    *(unsigned char *)0xD011 = (unsigned char)(d011 & ~0x10);   /* blank while unpacking */
+    t_seg = 0; t_left = 0;
+    while (p < e) {
+        n = *p++;
+        if (n < 128) { for (++n; n; n--) t_out(*p++); }
+        else { v = *p++; for (n -= 126; n; n--) t_out(v); }
+    }
+    *(unsigned char *)0xD020 = C_BLACK;      /* black frame round the picture */
+    *(unsigned char *)0xD021 = TITLE_BG;
+    *(unsigned char *)0xDD00 = (unsigned char)(dd00 & 0xFC);    /* VIC bank 3 ($C000) */
+    *(unsigned char *)0xD018 = 0x08;                            /* screen $C000, bitmap $E000 */
+    *(unsigned char *)0xD016 = (unsigned char)(d016 | 0x10);    /* multicolour */
+    *(unsigned char *)0xD011 = (unsigned char)(d011 | 0x30);    /* bitmap mode, display on */
+
+    play_hymn();                       /* once, skippable: the key stays queued */
+    while (!kbhit()) g_seed++;
+    cgetc();
+
+    *(unsigned char *)0xD011 = (unsigned char)(d011 & ~0x10);   /* back to text mode */
+    *(unsigned char *)0xDD00 = dd00;
+    *(unsigned char *)0xD018 = d018;
+    *(unsigned char *)0xD016 = d016;
+    bordercolor(COL_BG);
+    bgcolor(COL_BG);
+    clrscr();                          /* also repaints the colour RAM we used */
+    *(unsigned char *)0xD011 = d011;
+}
+#endif
+
 int main(void)
 {
     unsigned char key;
@@ -1217,6 +1276,9 @@ int main(void)
     build_urls();               /* N: URLs from the resolved host                 */
 #endif
 
+#ifdef UR_C64_TITLE
+    title_splash();             /* the picture + hymn, once at boot */
+#endif
     for (;;) {
         clrscr();
         title_banner();          /* carved board-strip band under the title (row 3) */

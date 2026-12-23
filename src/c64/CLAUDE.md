@@ -37,6 +37,19 @@
 > up toward the charset at `$3800` — keep it under `$3800` (the dense build ends
 > ~`$3549`) or `install_dense_glyphs`/`setup_charset` will overwrite the program.
 
+## Title splash (`-DUR_C64_TITLE`)
+
+With `src/c64/title_pic.h` present (`tools/c64-title.py`, see
+`art/title/SOURCES.md`) both builds open with a multicolour bitmap of the
+PixelLab ziggurat and logo while the hymn plays; any key goes to the text menu
+(the hymn is skipped as before). It is shown once, at boot. The picture is
+PackBits-coded in the program (~6 KB) and unpacked into **VIC bank 3**, clear of
+the program and of conio's `$0400` screen: bitmap at `$E000` (RAM under the
+KERNAL — writes land in RAM, the VIC reads RAM), screen RAM at `$C000` (below
+cc65's stack at `$C800`), colour RAM at `$D800`. `title_splash()` saves and
+restores `$D011/$D016/$D018/$DD00` and calls `clrscr()` to repaint the colour
+RAM. Keep the program + BSS below `$C000` (online build ends ~`$73DA`).
+
 ## Sprite multiplexer (`mux.s`)
 
 The board's three rows are placed ~56 raster lines apart, far more than a sprite's
