@@ -178,6 +178,13 @@ FujiNet, so no online path — like the ColecoVision cartridge).
       white quincunx, shell-white/carnelian tokens) via direct PPU; 2A03 APU sound
       (Hurrian Hymn + SFX); controller input. iNES NROM cart, verified in MAME (`nes`).
 
+- [ ] **Game Boy Advance** (planned; `make gba`) — a fifth CPU family (ARM7TDMI),
+      built with devkitARM or plain `arm-none-eabi-gcc`, run in mGBA. 240×160 with
+      256-colour tile layers, so the layer can largely follow the Genesis one
+      (picture title, sandstone play area, sprite tokens); Direct Sound / PSG for
+      the hymn. Local-only, like the other consoles. (A GBA already runs the GB
+      cart in its GBC mode, so this is about a native, higher-colour version.)
+
 **Known gaps in these ports (tracked):**
 - [x] **Game Boy / GBC sound** — done: GB APU player (Hurrian Hymn on channel 1 +
       noise/square SFX), `src/gb/sound.c`. Verified by recording in MAME.
