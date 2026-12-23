@@ -2,7 +2,8 @@
 /* Atari colour + POKEY sound helpers. See atarihw.h. */
 
 #include "atarihw.h"
-#include "music.h"          /* the Hurrian Hymn melody data (shared) */
+#include "music.h"
+#include "board_glyphs.h"   /* in-game board charset (tools/atari-board-glyphs.py) */
 
 /* POKEY audio registers (channel 1) + colour shadows. The A8 (under the OS) and
  * the 5200 (no OS, cc65 runtime) differ only in base addresses: POKEY is $D200 vs
@@ -118,6 +119,7 @@ void atari_quiet_sio(void)
 
 /* The board field / border. Was black; now a dark lapis so the board reads as a
  * carved lapis tablet (the tile faces are a brighter lapis, COLOR2). */
+#define BOARD_LAPIS 0x84   /* in-game tile body (board band COLPF1) */
 #define BOARD_FIELD 0x90   /* deep lapis (dark) — tile faces (COLOR2 0x94) sit brighter */
 
 void atari_setup_colors(void)
@@ -126,77 +128,33 @@ void atari_setup_colors(void)
     COLOR0 = 0x0E;          /* shell white -> Light pieces + tile bevel highlight */
     COLOR1 = 0xCA;          /* green       -> Dark pieces + text                  */
     COLOR2 = 0x94;          /* lapis       -> text bg + tile faces ("11")         */
-    COLOR3 = 0x1A;          /* gold        -> rosettes + ziggurat                 */
+    COLOR3 = 0x2A;          /* gold        -> rosettes + ziggurat                 */
     COLOR4 = BOARD_FIELD;   /* dark lapis  -> board field + border                */
 }
 
-/* ---- custom character set ----------------------------------------------- *
- * We copy the 1 KB ROM font ($E000) into RAM and overwrite a few glyphs, then
- * point ANTIC at it via CHBAS ($02F4). Only the characters used to draw the
- * board are changed, so all normal text still uses the standard glyphs.
- * Glyph bytes are 8 rows, top first, MSB = leftmost pixel.
- *
- * Glyphs are ANTIC mode-4 encoded: 4 colour-pixels wide, 2 bits each
- * (00=bg, 01=COLOR0, 10=COLOR1, 11=COLOR2/COLOR3-if-inverse), 8 rows tall.
- * Each board cell is TWO characters wide (8 colour-pixels), so every element has
- * a left-half and right-half glyph. Internal (screen) codes, board rows only:
- *   tile    '+' 0x0B / '=' 0x1D   (filled lapis tile, COLOR2, with a white
- *                                  top/left bevel highlight = COLOR0, on the
- *                                  dark-lapis field = COLOR4 "00")
- *   rosette '*' 0x0A / '&' 0x06   (drawn inverse: gold petals "11"->COLOR3,
- *                                  white centre "01"->COLOR0, on the field)
- *   light   '#' 0x03 / '$' 0x04   ("01" white disc)
- *   dark    '@' 0x20 / '[' 0x3B   ("10" green ring)
- *
- * Tiles: a raised lapis inlay lit from the top-left — top row + left column are a
- * white highlight ("01"), the body is lapis ("11"), a 1px field gap ("00") all
- * round separates neighbouring tiles.  Rosette: a rounded 8-point gold flower with
- * a white (pearl) centre, clearly distinct from a plain lane.
- */
-/* Board cells are 16x16 (2x2 chars), like the Adam, so a token sits INSIDE a
- * matching box instead of standing on a small button. Each cell is four mode-4
- * glyphs: top-left/right + bottom-left/right. A raised lapis tile: white bevel
- * along the top + left edge (COLOR0 "01"), lapis body (COLOR2 "11"), dark field
- * shadow along the bottom + right edge (COLOR4 "00") — cells touch vertically, so
- * the shadow+bevel between neighbours reads as a carved grid groove. */
-/* Rosette: an 8-point gold flower with a white pearl centre, drawn inverse so
- * "11"->COLOR3 gold, "01"->COLOR0 white, "00"->COLOR4 field. Fills the 16x16 box.
- * Four petals reach the N/S/E/W edges; the diagonals are notched (field) so the
- * gold reads as a flower, not a blob. Pixel map (g=gold w=white .=field):
- *   . . g g g g . .      g g . w w . g g      g g w w w w g g
- *   . g g g g g g .      g g w w w w g g      . g g w w g g .
- *   g g . g g . g g      g g w w w w g g      . . g g g g . .   (mirrored below) */
+/* ---- custom character sets ---------------------------------------------- *
+ * Two 1 KB fonts in RAM. The TEXT font is the ROM font with a few title/HUD
+ * glyphs added (title sun '*' '&', solid ']', wedge '\', dice '^' '_'); every
+ * other ASCII character is left alone so text reads normally. The BOARD font
+ * (board_glyphs.h, from tools/atari-board-glyphs.py) holds the 4x3-character
+ * carved squares, tokens, selection frames and tray beads; the board DLI points
+ * CHBASE at it for screen rows 3..18 only.
+ * Mode-4 glyphs: 4 pixels x 2 bits (00=COLBK, 01=COLPF0, 10=COLPF1,
+ * 11=COLPF2, or COLPF3 when the character is inverse), 8 rows, MSB leftmost. */
+/* Title sun: the top half of an 8-point gold flower, drawn inverse (gold). */
 static const unsigned char g_rose_tl[8] = {0x0F,0x3F,0xFF,0xFF,0xFD,0xF5,0xF5,0xF5};
 static const unsigned char g_rose_tr[8] = {0xF0,0xFC,0xFF,0xFF,0x7F,0x5F,0x5F,0x5F};
-static const unsigned char g_rose_bl[8] = {0xF5,0xF5,0xF5,0xFD,0xFF,0xFF,0x3F,0x0F};
-static const unsigned char g_rose_br[8] = {0x5F,0x5F,0x5F,0x7F,0xFF,0xFF,0xFC,0xF0};
 
 /* Inlaid mosaic motifs (SMS parity), so every square is decorated, not just the
  * rosettes.  DOTS = a carved lapis tile with a white-stud quincunx (private lanes,
  * non-inverse: "11"->COLOR2 lapis, "01"->COLOR0 white).  EYE = a gold bullseye ring
  * with a white pearl (the shared lane, drawn INVERSE so "11"->COLOR3 gold).  Both
  * are 2x2 chars, generated by tools/atari-mosaic-glyphs.c. */
-static const unsigned char g_dots_tl[8] = {0x55,0x7F,0x7F,0x7F,0x5F,0x7F,0x7F,0x7D};
-static const unsigned char g_dots_tr[8] = {0x54,0xFC,0xFC,0xFC,0xF4,0xFC,0xFC,0x7C};
-static const unsigned char g_dots_bl[8] = {0x7D,0x7F,0x7F,0x5F,0x7F,0x7F,0x7F,0x00};
-static const unsigned char g_dots_br[8] = {0x7C,0xFC,0xFC,0xF4,0xFC,0xFC,0xFC,0x00};
-static const unsigned char g_eye_tl[8]  = {0x00,0x00,0x0F,0x0F,0x3F,0x3C,0x3D,0x31};
-static const unsigned char g_eye_tr[8]  = {0x00,0x00,0xF0,0xF0,0xFC,0x3C,0x7C,0x4C};
-static const unsigned char g_eye_bl[8]  = {0x31,0x31,0x3D,0x3C,0x3F,0x0F,0x0F,0x00};
-static const unsigned char g_eye_br[8]  = {0x4C,0x4C,0x7C,0x3C,0xFC,0xF0,0xF0,0x00};
 /* Round 16x16 (2x2-char) charset tokens — the board is now HORIZONTAL (like the
  * SMS) so tokens can't be PMG (a player is one vertical column strip): a row holds
  * several tokens at different X, so they're drawn as charset discs (as the 5200
  * always did). Light = white "01" disc, Dark = green "10" disc; both have a dark
  * centre pip. Generated by tools/atari-token-glyphs.c. TL,TR / BL,BR. */
-static const unsigned char g_tokl_tl[8] = {0x00,0x01,0x05,0x15,0x15,0x15,0x15,0x54};
-static const unsigned char g_tokl_tr[8] = {0x00,0x40,0x50,0x54,0x54,0x54,0x54,0x15};
-static const unsigned char g_tokl_bl[8] = {0x54,0x54,0x15,0x15,0x15,0x15,0x05,0x01};
-static const unsigned char g_tokl_br[8] = {0x15,0x15,0x54,0x54,0x54,0x54,0x50,0x40};
-static const unsigned char g_tokd_tl[8] = {0x00,0x02,0x0A,0x2A,0x2A,0x2A,0x2A,0xA8};
-static const unsigned char g_tokd_tr[8] = {0x00,0x80,0xA0,0xA8,0xA8,0xA8,0xA8,0x2A};
-static const unsigned char g_tokd_bl[8] = {0xA8,0xA8,0x2A,0x2A,0x2A,0x2A,0x0A,0x02};
-static const unsigned char g_tokd_br[8] = {0x2A,0x2A,0xA8,0xA8,0xA8,0xA8,0xA0,0x80};
 
 /* Dice glyphs are 1bpp (drawn on mode-2 text rows): a tetrahedral die,
  * '_' = unmarked (outline), '^' = marked (filled). Internal codes 0x3F / 0x3E. */
@@ -210,15 +168,13 @@ static const unsigned char g_wedge[8]   = {0x3C,0x3C,0xFF,0x3C,0x3C,0x3C,0x0C,0x
 
 /* Off-board tray beads: a small 8px disc, white ("01") Light / green ("10") Dark.
  * Internal codes 0x7D '}' (light) / 0x7E '~' (dark). */
-static const unsigned char g_bead_l[8] = {0x00,0x14,0x55,0x55,0x55,0x55,0x14,0x00}; /* '}' */
-static const unsigned char g_bead_d[8] = {0x00,0x28,0xAA,0xAA,0xAA,0xAA,0x28,0x00}; /* '~' */
 
 /* Move cursor: a right-pointing gold triangle ("11" -> COLOR3 when drawn inverse),
  * placed in the field column just left of the selected cell.  Internal code 0x07. */
-static const unsigned char g_cursor[8] = {0x00,0xC0,0xF0,0xFC,0xFC,0xF0,0xC0,0x00}; /* ''' */
 
 /* Over-allocated so we can align the active 1 KB to a $400 boundary at run time. */
-static unsigned char font_ram[1024 + 1024];
+static unsigned char font_ram[1024 + 2048];   /* text font + board font, 1 KB aligned */
+unsigned char g_text_chb, g_board_chb;          /* their CHBASE page numbers */
 
 static void put_glyph(unsigned char *font, unsigned char code, const unsigned char *g)
 {
@@ -242,24 +198,18 @@ void atari_setup_charset(void)
     for (i = 0; i < 1024; i++)
         font[i] = rom[i];
 
-    put_glyph(font, 0x0B, g_dots_tl);   put_glyph(font, 0x1D, g_dots_tr);   /* dots '+' '=' (top, private lanes) */
-    put_glyph(font, 0x1C, g_dots_bl);   put_glyph(font, 0x05, g_dots_br);   /* dots '<' '%' (bottom)            */
-    put_glyph(font, 0x0A, g_rose_tl);   put_glyph(font, 0x06, g_rose_tr);   /* rose '*' '&' (top)    */
-    put_glyph(font, 0x02, g_rose_bl);   put_glyph(font, 0x1B, g_rose_br);   /* rose '"' ';' (bottom) */
-    put_glyph(font, 0x0C, g_eye_tl);    put_glyph(font, 0x1E, g_eye_tr);    /* eye ',' '>' (top, shared lane)   */
-    put_glyph(font, 0x1F, g_eye_bl);    put_glyph(font, 0x60, g_eye_br);    /* eye '?' '`' (bottom; '`'->scr 0x60) */
-    /* Light token (2x2): '#' '$' / '(' ')' = screen 0x03 0x04 / 0x08 0x09 */
-    put_glyph(font, 0x03, g_tokl_tl);   put_glyph(font, 0x04, g_tokl_tr);
-    put_glyph(font, 0x08, g_tokl_bl);   put_glyph(font, 0x09, g_tokl_br);
-    /* Dark token (2x2): '@' '[' / '{' '|' = screen 0x20 0x3B / 0x7B 0x7C */
-    put_glyph(font, 0x20, g_tokd_tl);   put_glyph(font, 0x3B, g_tokd_tr);
-    put_glyph(font, 0x7B, g_tokd_bl);   put_glyph(font, 0x7C, g_tokd_br);
-    put_glyph(font, 0x7D, g_bead_l);    put_glyph(font, 0x7E, g_bead_d);    /* '}' '~' tray beads */
+    put_glyph(font, 0x0A, g_rose_tl);   put_glyph(font, 0x06, g_rose_tr);   /* '*' '&' title sun */
     put_glyph(font, 0x3F, g_die0);     /* '_' unmarked die */
     put_glyph(font, 0x3E, g_die1);     /* '^' marked die   */
     put_glyph(font, 0x3D, g_solid);    /* ']' solid block (title art) */
     put_glyph(font, 0x3C, g_wedge);    /* '\' cuneiform wedge         */
-    put_glyph(font, 0x07, g_cursor);    /* ''' move cursor (drawn inverse = gold) */
+
+    /* The in-game board band has its OWN charset in the next 1 KB (switched in by
+     * the board DLI), so the text font above keeps every ASCII character. */
+    g_text_chb  = (unsigned char)(base >> 8);
+    g_board_chb = (unsigned char)((base + 1024) >> 8);
+    for (i = 0; i < 1024; i++)
+        font[1024 + i] = (i < sizeof board_font) ? board_font[i] : 0;
 
 #ifdef UR_A5200
     *(volatile unsigned char *)0xD409 = (unsigned char)(base >> 8);  /* ANTIC CHBASE (no OS) */
@@ -298,8 +248,21 @@ void atari_text_mode(void)
 extern void dli_handler(void);      /* asm, src/atari/dli.s */
 unsigned char dli_table[18];        /* COLBK (field/border) per flagged row (_dli_table)  */
 unsigned char dli_table2[18];       /* COLPF2 (tile face / text bg) per flagged row        */
+unsigned char dli_table4[18];       /* CHBASE (text font vs board font) per flagged row     */
 unsigned char dli_table3[18];       /* COLPF1 (tray pieces / text luminance) per flagged row*/
 unsigned char dli_len;              /* number of flagged rows (_dli_len)                  */
+
+/* Turn the DLI on in vertical blank with the table index at 0. Enabling it
+ * mid-frame would start the walk partway down the screen, and since the number
+ * of flagged rows equals dli_len it would then stay out of step for good. */
+extern unsigned char dli_idx;
+static void dli_start(void)
+{
+    volatile unsigned char *VCOUNT = (volatile unsigned char *)0xD40B;
+    while (*VCOUNT < 112) { }                       /* below the last text row */
+    dli_idx = 0;
+    *(volatile unsigned char *)0xD40E = 0xC0;       /* NMIEN: DLI + VBI */
+}
 
 void atari_title_sky_on(void)
 {
@@ -319,13 +282,14 @@ void atari_title_sky_on(void)
         dli_table[i]  = grad[i];
         dli_table2[i] = 0x94;                        /* tile faces unchanged on the title */
         dli_table3[i] = 0x0E;                        /* COLPF1 (unused by title glyphs)   */
+        dli_table4[i] = g_text_chb;                  /* title glyphs live in the text font */
     }
     dli_len = 14;
     *(volatile unsigned char *)VDSLST       = (unsigned char)((unsigned int)dli_handler & 0xFF);
     *(volatile unsigned char *)(VDSLST + 1) = (unsigned char)((unsigned int)dli_handler >> 8);
     for (i = 4; i <= 17; i++)
         dl[5 + i] |= 0x80;                          /* DLI bit on each board-band row */
-    *(volatile unsigned char *)0xD40E = 0xC0;       /* NMIEN: DLI + VBI (write-only)  */
+    dli_start();                                    /* NMIEN: DLI + VBI, in step (write-only)  */
 }
 
 void atari_title_sky_off(void)
@@ -349,30 +313,30 @@ void atari_title_sky_off(void)
  * Mirrors atari_title_sky_on (14 flagged rows == dli_len, so idx self-wraps).   */
 void atari_board_dli_on(void)
 {
-    /* Board band = one even grey-on-lapis grid (the carve lives in the glyph
-     * bevel/shadow, not the DLI). The DLI pins three registers across rows 3..18:
-     *   COLBK   = 0x90 dark lapis field      (dli_table)
-     *   COLPF2  = 0x08 grey tile face        (dli_table2)
-     *   COLPF1  = 0x0A green tray pieces     (dli_table3)
-     * Pinning COLPF1/COLPF2 frees the HUD text rows to use their OWN COLPF1/COLPF2
-     * for the per-turn background — a final "reset" row (index 16 = screen row 19)
-     * hands those back, and atari_board_tint fills it per turn. */
+    /* The board band (rows 3..18) switches to the board charset and pins its
+     * colours: COLBK black (gaps, Dark tokens), COLPF1 lapis (tile body); COLPF0
+     * white and COLPF3 gold come from the shadows. The DLI fires at the end of a
+     * flagged row and sets up the NEXT one, so rows 2..18 are flagged: entries
+     * 0..15 = board rows 3..18, entry 16 = the "reset" for the text rows 19..23
+     * (text font + the per-turn text colours, filled by atari_board_tint). */
     unsigned char *dl = *(unsigned char **)DL_PTR;
     unsigned char i;
 
-    for (i = 0; i < 16; i++) {            /* rows 3..18: the board */
-        dli_table[i]  = 0x90;            /* dark lapis field  */
-        dli_table2[i] = 0x08;            /* grey lane tile    */
-        dli_table3[i] = 0xCA;            /* green tray pieces (COLPF1 "10") */
+    for (i = 0; i < 16; i++) {
+        dli_table[i]  = 0x00;            /* black field                        */
+        dli_table2[i] = 0x00;            /* COLPF2: unused by the board glyphs */
+        dli_table3[i] = BOARD_LAPIS;     /* tile body ("10")                   */
+        dli_table4[i] = g_board_chb;
     }
-    dli_table[16] = 0x90; dli_table2[16] = 0x08; dli_table3[16] = 0xCA;  /* reset row: tint overrides */
-    dli_len = 17;                         /* 16 board rows + 1 reset row */
+    dli_table[16] = 0x00; dli_table2[16] = 0x0C; dli_table3[16] = 0x00;
+    dli_table4[16] = g_text_chb;
+    dli_len = 17;
     *(volatile unsigned char *)VDSLST       = (unsigned char)((unsigned int)dli_handler & 0xFF);
     *(volatile unsigned char *)(VDSLST + 1) = (unsigned char)((unsigned int)dli_handler >> 8);
-    for (i = 3; i <= 19; i++)
-        dl[5 + i] |= 0x80;                          /* DLI on board rows 3..18 + reset row 19 */
-    *(volatile unsigned char *)0xD40E = 0xC0;       /* NMIEN: DLI + VBI               */
-    atari_board_shimmer(1);                         /* gold rosettes/cursor glint during play */
+    for (i = 2; i <= 18; i++)
+        dl[5 + i] |= 0x80;
+    dli_start();                                    /* NMIEN: DLI + VBI, in step */
+    atari_board_shimmer(1);                         /* gold rosettes/frame glint during play */
 }
 
 void atari_board_dli_off(void)
@@ -381,9 +345,12 @@ void atari_board_dli_off(void)
     unsigned char i;
     atari_board_shimmer(0);                         /* steady gold off the board */
     *(volatile unsigned char *)0xD40E = 0x40;       /* NMIEN: VBI only (DLI off) */
-    for (i = 3; i <= 19; i++)
-        dl[5 + i] &= 0x7F;                          /* clear DLI bits           */
-    COLOR4 = BOARD_FIELD;                           /* flat lapis field again    */
+    for (i = 2; i <= 18; i++)
+        dl[5 + i] &= 0x7F;                          /* clear DLI bits */
+#ifdef UR_A5200
+    *(volatile unsigned char *)0xD409 = g_text_chb; /* no OS VBI to restore CHBASE */
+#endif
+    atari_setup_colors();                           /* undo the per-turn text tint */
 }
 
 /* Whose-turn cue: colour the HUD text rows by turn — Light = black text on a
@@ -394,7 +361,7 @@ void atari_board_dli_off(void)
  * Called from draw_all each redraw, so it tracks the turn for free. */
 void atari_board_tint(unsigned char player)
 {
-    unsigned char bg = (unsigned char)(player ? 0xC4 : 0x0C);   /* COLPF2: deep green / light grey */
+    unsigned char bg = (unsigned char)(player ? 0x04 : 0x0C);   /* COLPF2: charcoal / light grey */
     unsigned char tx = (unsigned char)(player ? 0x0E : 0x00);   /* COLPF1: light text / black text */
     COLOR1 = tx;                     /* top rows (0..2): text luminance */
     COLOR2 = bg;                     /* top rows: text background       */
@@ -664,7 +631,7 @@ void music_tick(void)
 void atari_board_shimmer(unsigned char on)
 {
     g_shimmer = on;
-    if (!on) COLOR3 = 0x1A;        /* restore steady gold */
+    if (!on) COLOR3 = 0x2A;        /* restore steady gold */
     else { sh_lum = 10; sh_up = 1; sh_cnt = 0; }
 }
 
@@ -677,7 +644,7 @@ static void shimmer_step(void)
     sh_cnt = 0;
     if (sh_up) { sh_lum += 2; if (sh_lum >= 14) sh_up = 0; }
     else       { sh_lum -= 2; if (sh_lum <= 8)  sh_up = 1; }
-    COLOR3 = (unsigned char)(0x10 | sh_lum);   /* gold hue, pulsing luminance */
+    COLOR3 = (unsigned char)(0x20 | sh_lum);   /* gold hue, pulsing luminance */
 }
 
 /* OPTION key (A8) toggles the music on/off, edge-detected so one press flips it

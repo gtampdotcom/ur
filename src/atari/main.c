@@ -2,9 +2,10 @@
 /*
  * Atari 8-bit Royal Game of Ur — playable client.
  *
- * Vertical board: 8 rows x 3 columns. Left column = Light (white), middle column
- * = the shared capture lane, right column = Dark (green). Info sits above and
- * below the board because ANTIC's colour (mode 4) is per screen-row. Modes:
+ * Horizontal board: 3 rows x 8 columns (top = Light, middle = the shared lane,
+ * bottom = Dark), each square 4x3 characters in the ANTIC mode-4 band with its
+ * own board charset (switched in by the board DLI). Text sits above and below
+ * the band because ANTIC's mode is per screen row. Modes:
  * local hot-seat, one player vs the AI, and online via FujiNet (N: TCP).
  *
  * All rules + the AI come from the shared core (src/common/ur); the protocol
@@ -27,23 +28,17 @@
 /* HORIZONTAL board (like the SMS): 3 rows x 8 cols, row 0=Light(top) 1=shared(mid)
  * 2=Dark(bottom). Each cell is 2x2 chars (16x16). Laid out inside the mode-4 board
  * band (char rows 3..18) so the display list + DLI are unchanged. */
-#define BOARD_X    12       /* 8 cells x 2 chars = 16 wide, centred on 40 cols    */
-#define BOARD_Y    6        /* 3 cells x 2 char-rows -> rows 6..11                */
-#define LTRAY_Y    4        /* Light tray (above the board, in the mode-4 band)   */
-#define DTRAY_Y    13       /* Dark tray  (below the board, in the mode-4 band)   */
-#define TRAY_WX    12       /* waiting beads start col;  home beads at TRAY_HX    */
-#define TRAY_HX    21
+#define BOARD_X    4        /* 8 squares x 4 chars = 32 wide, centred on 40 cols */
+#define BOARD_Y    6        /* 3 squares x 3 char rows -> rows 6..14             */
+#define LTRAY_Y    4        /* Light tray (above the board, in the mode-4 band)  */
+#define DTRAY_Y    16       /* Dark tray  (below the board)                      */
+#define TRAY_WX    4        /* waiting beads from here, every other column       */
+#define TRAY_HX    35       /* borne-off beads from here leftwards               */
 #define ROW_TURN   1
 #define ROW_ROLL   2
-#define ROW_SEAT   3        /* online: which seat you are */
+#define SEAT_X     28       /* online: "You: Light" on the title row            */
 #define ROW_MOVE   19       /* move list (rows 19..22, below the mode-4 board band) */
 #define ROW_MSG    23
-
-#define LIGHT_CH '#'        /* grid marker: light piece (rendered as a PMG disc) */
-#define DARK_CH  '@'        /* grid marker: dark piece  (rendered as a PMG disc) */
-#define PIP_L    '('        /* cream pip dot (l/r halves) shown under a Dark disc */
-#define PIP_R    ')'
-#define CURSOR_CH '\''      /* move cursor: gold pointer left of the selected cell */
 #define ANIM_STEP 6         /* frames per cell while a piece glides (~0.1s/cell) */
 #define ANIM_FLY  3         /* frames per cell for a captured piece flying back (faster) */
 #define NO_ROLL  0xFF
@@ -80,30 +75,38 @@ static char     g_host[33] = UR_DEFAULT_HOST;  /* server host/IP (<=32, persiste
 static char     g_net_url[64];   /* built: N:TCP://<host>:1234/            */
 static char     g_top_url[64];   /* built: N:HTTP://<host>:8080/top        */
 
-static unsigned char cellx(unsigned char col) { return (unsigned char)(BOARD_X + col * 2); }
-static unsigned char celly(unsigned char row) { return (unsigned char)(BOARD_Y + row * 2); }
+static unsigned char cellx(unsigned char col) { return (unsigned char)(BOARD_X + col * 4); }
+static unsigned char celly(unsigned char row) { return (unsigned char)(BOARD_Y + row * 3); }
 
-/* Draw a 16x16 carved cell box (2x2 chars) at board (col,row): a raised lapis
- * tile, or a gold rosette (drawn inverse). Tokens are overlaid centred on top so a
- * piece sits INSIDE its box rather than standing on a small button. */
-/* Cell kinds: every square is an inlaid mosaic (SMS parity). 0 = DOTS (carved tile
- * + white quincunx, private lanes), 1 = ROSE (gold flower), 2 = EYE (gold bullseye,
- * the shared lane). ROSE + EYE are gold, drawn inverse ("11"->COLOR3). */
-#define CELL_DOTS 0
-#define CELL_ROSE 1
-#define CELL_EYE  2
-static void draw_box(unsigned char col, unsigned char row, unsigned char kind)
+/* The board band is drawn straight into screen RAM in the board charset
+ * (board_glyphs.h); every board character is inverse so "11" pixels are gold. */
+#define BOARD_SETS_ONLY
+#include "board_glyphs.h"
+#ifdef UR_A5200
+#define SCREEN_PTR (*(unsigned char **)0x001B)   /* our SAVMSC shadow (a5200scr.c) */
+#else
+#define SCREEN_PTR (*(unsigned char **)0x0058)   /* OS SAVMSC */
+#endif
+static void board_put(unsigned char x, unsigned char y, unsigned char code)
 {
-    unsigned char x = cellx(col), y = celly(row);
-    const char *g = (kind == CELL_ROSE) ? "*&\";"      /* rosette glyphs */
-                  : (kind == CELL_EYE)  ? ",>?`"       /* eye glyphs     */
-                                        : "+=<%";      /* dots glyphs    */
-    if (kind != CELL_DOTS) revers(1);                  /* gold (inverse) for rose/eye */
-    cputcxy(x,                    y,                    g[0]);   /* TL */
-    cputcxy((unsigned char)(x+1), y,                    g[1]);   /* TR */
-    cputcxy(x,                    (unsigned char)(y+1), g[2]);   /* BL */
-    cputcxy((unsigned char)(x+1), (unsigned char)(y+1), g[3]);   /* BR */
-    if (kind != CELL_DOTS) revers(0);
+    SCREEN_PTR[(unsigned int)y * 40 + x] = (unsigned char)(code | 0x80);
+}
+
+/* Square sets in board_sets[]: 0 dots, 1 eye, 2 rose, 3 Light, 4 Dark; +5 = the
+ * same square inside the gold selection frame. */
+#define SET_DOTS 0
+#define SET_EYE  1
+#define SET_ROSE 2
+#define SET_TOKL 3
+#define SET_TOKD 4
+#define SET_SEL  5
+static void draw_set(unsigned char col, unsigned char row, unsigned char set)
+{
+    const unsigned char *g = board_sets[set];
+    unsigned char x = cellx(col), y = celly(row), i, j;
+    for (j = 0; j < 3; j++)
+        for (i = 0; i < 4; i++)
+            board_put((unsigned char)(x + i), (unsigned char)(y + j), *g++);
 }
 
 /* Path position (1..14) -> board cell. HORIZONTAL: row 0=Light, 1=shared, 2=Dark;
@@ -151,58 +154,50 @@ static bool opp_on(unsigned char player, unsigned char pos)
     return count_at((unsigned char)(1 - player), pos) > 0;
 }
 
-static unsigned char cur_cx = 0xFF, cur_cy;   /* last cursor char cell; 0xFF = none */
+/* What sits on a board square: its token if any, else its inlay. */
+static unsigned char cell_set(unsigned char row, unsigned char col)
+{
+    unsigned char pl, i, rr, cc;
+    for (pl = 0; pl < UR_NUM_PLAYERS; pl++)
+        for (i = 0; i < UR_PIECES; i++)
+            if (pos_to_cell(pl, ur_g.piece[pl][i], &rr, &cc) && rr == row && cc == col)
+                return pl ? SET_TOKD : SET_TOKL;
+    if (is_rosette_cell(row, col)) return SET_ROSE;
+    return row == 1 ? SET_EYE : SET_DOTS;
+}
+
+static unsigned char cur_r = 0xFF, cur_c;   /* selected square; 0xFF = none */
 
 void plat_draw(unsigned char roll, const char *msg)
 {
-    unsigned char row, col, pl, i, pos, rr, cc, k, n, x, y;
+    unsigned char row, col, pl, i, k, n, y;
 
     clrscr();
-    cur_cx = 0xFF;                    /* clrscr wiped any cursor glyph */
+    cur_r = 0xFF;                     /* the redraw drops any selection frame */
     cputsxy(0, 0, "The Royal Game of Ur");
 
-    /* Carved, inlaid board cells (skip the H-shape cut-away): gold rosette flowers
-     * at the rosette squares, a gold eye down the shared lane, carved quincunx dots
-     * on the private lanes. Every square is decorated. */
+    /* Carved, inlaid squares (skipping the H-shape cut-away), each showing its
+     * token if one sits there: gold rosettes, gold eyes down the shared lane,
+     * white quincunx studs on the private lanes. */
     for (row = 0; row < 3; row++)
-        for (col = 0; col < 8; col++) {
-            if (!cell_exists(row, col))
-                continue;
-            draw_box(col, row, is_rosette_cell(row, col) ? CELL_ROSE
-                             : (row == 1) ? CELL_EYE : CELL_DOTS);
-        }
+        for (col = 0; col < 8; col++)
+            if (cell_exists(row, col))
+                draw_set(col, row, cell_set(row, col));
 
-    /* On-board tokens: 2x2 charset discs — white Light ('#$()'), green Dark
-     * ('@[{|'). (Horizontal rows can't use PMG, which is per-column.) */
-    for (pl = 0; pl < UR_NUM_PLAYERS; pl++)
-        for (i = 0; i < UR_PIECES; i++) {
-            pos = ur_g.piece[pl][i];
-            if (!pos_to_cell(pl, pos, &rr, &cc))
-                continue;
-            x = cellx(cc); y = celly(rr);
-            if (pl == 0) {
-                cputcxy(x, y, '#'); cputcxy((unsigned char)(x+1), y, '$');
-                cputcxy(x, (unsigned char)(y+1), '('); cputcxy((unsigned char)(x+1), (unsigned char)(y+1), ')');
-            } else {
-                cputcxy(x, y, '@'); cputcxy((unsigned char)(x+1), y, '[');
-                cputcxy(x, (unsigned char)(y+1), '{'); cputcxy((unsigned char)(x+1), (unsigned char)(y+1), '|');
-            }
-        }
-
-    /* Trays (charset beads, inside the board band): Light above ('}' white), Dark
-     * below ('~' green); waiting clustered left, borne-off "home" to the right. */
-    n = count_at(0, UR_POS_START);
-    for (k = 0; k < n; k++) cputcxy((unsigned char)(TRAY_WX + k), LTRAY_Y, '}');
-    n = (unsigned char)ur_score(&ur_g, 0);
-    for (k = 0; k < n; k++) cputcxy((unsigned char)(TRAY_HX + k), LTRAY_Y, '}');
-    n = count_at(1, UR_POS_START);
-    for (k = 0; k < n; k++) cputcxy((unsigned char)(TRAY_WX + k), DTRAY_Y, '~');
-    n = (unsigned char)ur_score(&ur_g, 1);
-    for (k = 0; k < n; k++) cputcxy((unsigned char)(TRAY_HX + k), DTRAY_Y, '~');
+    /* Trays: Light above, Dark below; waiting beads from the left, borne-off
+     * beads from the right. */
+    for (pl = 0; pl < UR_NUM_PLAYERS; pl++) {
+        y = pl ? DTRAY_Y : LTRAY_Y;
+        i = pl ? BG_BEAD_D : BG_BEAD_L;
+        n = count_at(pl, UR_POS_START);
+        for (k = 0; k < n; k++) board_put((unsigned char)(TRAY_WX + k * 2), y, i);
+        n = (unsigned char)ur_score(&ur_g, pl);
+        for (k = 0; k < n; k++) board_put((unsigned char)(TRAY_HX - k * 2), y, i);
+    }
 
     atari_board_tint(ur_g.turn);     /* frame the board in the active player's hue */
     gotoxy(0, ROW_TURN);
-    cprintf("Turn: %s", ur_g.turn ? "Dark (green)" : "Light (white)");
+    cprintf("Turn: %s", ur_g.turn ? "Dark (black)" : "Light (white)");
     if (roll != NO_ROLL) {
         gotoxy(0, ROW_ROLL);
         cputs("Roll:");
@@ -233,26 +228,24 @@ static void center(unsigned char y, const char *s)
     cputsxy((unsigned char)((40 - n) / 2), y, s);
 }
 
-/* Move cursor: a gold pointer in the field column just left of the selected cell.
- * (The four PMG players are all used for tokens now, so the cursor is charset.) */
+/* Selection: the chosen square is redrawn inside a gold frame. */
 static void cursor_hide(void)
 {
-    if (cur_cx != 0xFF) { cputcxy(cur_cx, cur_cy, ' '); cur_cx = 0xFF; }
+    if (cur_r != 0xFF) { draw_set(cur_c, cur_r, cell_set(cur_r, cur_c)); cur_r = 0xFF; }
 }
-static void cursor_at(unsigned char char_x, unsigned char char_y)
+static void cursor_at(unsigned char row, unsigned char col)
 {
     cursor_hide();
-    cur_cx = (unsigned char)(char_x - 1);
-    cur_cy = char_y;
-    revers(1); cputcxy(cur_cx, cur_cy, CURSOR_CH); revers(0);
+    cur_r = row; cur_c = col;
+    draw_set(col, row, (unsigned char)(cell_set(row, col) + SET_SEL));
 }
 
-/* Point the cursor at a piece's board cell (or hide it if borne off). */
+/* Frame a piece's board square (or drop the frame if it was borne off). */
 static void highlight_dest(unsigned char player, unsigned char dest)
 {
     unsigned char rr, cc;
     if (pos_to_cell(player, dest, &rr, &cc))
-        cursor_at(cellx(cc), celly(rr));
+        cursor_at(rr, cc);
     else
         cursor_hide();
 }
@@ -292,7 +285,7 @@ static void show_option(unsigned char player, const unsigned char *srcs,
     dest = (unsigned char)(src + roll);
     cell = (src == UR_POS_START) ? dest : src;     /* on-board 1..14 */
     if (pos_to_cell(player, cell, &rr, &cc))
-        cursor_at(cellx(cc), celly(rr));
+        cursor_at(rr, cc);
 
     top = 0;                                        /* scroll window */
     if (nsrc > MOVE_ROWS && sel >= MOVE_ROWS)
@@ -479,8 +472,8 @@ static int8_t read_state(ur_snapshot *snap)
 
 static void show_seat(const ur_snapshot *snap)
 {
-    gotoxy(0, ROW_SEAT);
-    cprintf("You: %s", snap->seat ? "Dark (green)" : "Light (white)");
+    gotoxy(SEAT_X, 0);
+    cprintf("You: %s", snap->seat ? "Dark" : "Light");
 }
 
 /* Wait for the first STATE, counting down to the server's AI fallback. Returns
@@ -544,6 +537,7 @@ static bool online_game(void)
         network_close(g_net_url); return false;
     }
 
+    atari_board_dli_on();               /* board charset + colours for the band */
     for (;;) {
         ur_g = snap.state;
         if (snap.flags & UR_FLAG_CAPTURED)      sfx_capture();
@@ -572,6 +566,7 @@ static bool online_game(void)
         if (rc == -1) break;                  /* player quit to the menu */
         if (rc == 0) { plat_draw(NO_ROLL, "Disconnected. FIRE/key."); wait_action(); break; }
     }
+    atari_board_dli_off();
     network_close(g_net_url);
     return false;
 }
@@ -902,56 +897,49 @@ static char title_screen(void)
 #endif  /* 5200 charset/keypad title vs A8 charset title */
 }
 
-/* Draw an empty board (tiles + rosettes, no pieces) for the path demo. */
-static void demo_board(void)
-{
-    unsigned char row, col;
-    char ch;
-    for (row = 1; row <= 8; row++)
-        for (col = 0; col < 3; col++) {
-            if (!(col == 1 || row <= 4 || row >= 7))
-                continue;                       /* cut-away cell */
-            ch = ((col != 1 && (row == 1 || row == 7)) || (col == 1 && row == 4)) ? '*' : '+';
-            if (ch == '*') revers(1);
-            cputcxy(cellx(col),     celly(row), ch);
-            cputcxy(cellx(col) + 1, celly(row), ch == '*' ? '&' : '=');
-            if (ch == '*') revers(0);
-        }
-}
-
-/* Manual page 3: animate a growing line along each player's 14-step path - white
- * up the left and across the shared middle, then green up the right - looping
- * until the player presses a key/FIRE. Uses the mode-4 colour band. */
+/* Manual page 3: animate each player's 14-step path across the real board -
+ * Light along the top lane and the shared middle, then Dark along the bottom -
+ * looping until the player presses a key/FIRE. */
 static void show_path_demo(void)
 {
-    unsigned char p, pos, r, c;
+    unsigned char p, pos, r, c, i;
     char done = 0;
 
     atari_mode4_board();
+    atari_board_dli_on();
     while (atari_trig()) { }                     /* drop the trigger that got us here */
+
+    for (i = 0; i < UR_PIECES; i++)              /* an empty board */
+        ur_g.piece[0][i] = ur_g.piece[1][i] = UR_POS_START;
 
     while (!done) {
         for (p = 0; p < 2 && !done; p++) {
             clrscr();
             revers(1); cputsxy(0, 0, " THE PATH                         3/3 "); revers(0);
-            cputsxy(0, 1, p == 0 ? "WHITE: up the left, across the"
-                                 : "GREEN: up the right, across the");
-            cputsxy(0, 2, "shared middle, then off home.");
+            cputsxy(0, 1, p == 0 ? "LIGHT: right to left on top, then"
+                                 : "DARK: right to left below, then");
+            cputsxy(0, 2, "along the middle and back, off home.");
             cputsxy(0, 23, "FIRE or a key: back to menu");
-            demo_board();
+            atari_board_tint(0);
+            for (r = 0; r < 3; r++)
+                for (c = 0; c < 8; c++)
+                    if (cell_exists(r, c))
+                        draw_set(c, r, cell_set(r, c));
             for (pos = 1; pos <= 14; pos++) {
-                if (pos_to_cell(p, pos, &r, &c)) {
-                    cputcxy(cellx(c),     celly(r), p == 0 ? '#' : '@');
-                    cputcxy(cellx(c) + 1, celly(r), p == 0 ? '$' : '[');
+                if (pos_to_cell(p, pos, &r, &c))
+                    draw_set(c, r, p ? SET_TOKD : SET_TOKL);
+                for (i = 0; i < 16 && !done; i++) {   /* poll every frame */
+                    atari_wait_frames(1);
+                    if (kbhit() || atari_trig()) done = 1;
                 }
-                atari_wait_frames(16);
-                if (kbhit() || atari_trig()) { done = 1; break; }
+                if (done) break;
             }
             if (!done) atari_wait_frames(40);
             if (kbhit() || atari_trig()) done = 1;
         }
     }
     if (kbhit()) cgetc();                         /* consume the exit key */
+    atari_board_dli_off();
 }
 
 /* Three manual pages: two of rules text, then an animated path demo. Flips the
@@ -965,17 +953,17 @@ static void show_instructions(void)
     cputsxy(0, 2,  "Race your 7 pieces from your start,");
     cputsxy(0, 3,  "along the track and off the far end.");
     cputsxy(0, 4,  "First to bear all 7 off wins!");
-    cputsxy(0, 6,  "THE BOARD (vertical)");
-    cputsxy(0, 7,  " Light (white) runs up the left,");
-    cputsxy(0, 8,  " Dark (green) up the right; the");
-    cputsxy(0, 9,  " middle column is shared ground.");
+    cputsxy(0, 6,  "THE BOARD");
+    cputsxy(0, 7,  " Light (white) starts on the top row,");
+    cputsxy(0, 8,  " Dark (black) on the bottom row; the");
+    cputsxy(0, 9,  " middle row is shared ground.");
     cputsxy(0, 11, "THE DICE");
     cputsxy(0, 12, " Roll 4 dice (FIRE or a key). The");
     cputsxy(0, 13, " marked corners showing, 0 to 4,");
     cputsxy(0, 14, " is how far you move. 0 = no move.");
     cputsxy(0, 16, "YOUR MOVE");
     cputsxy(0, 17, " Push the stick to pick a legal move");
-    cputsxy(0, 18, " (the box shows it), FIRE to play it.");
+    cputsxy(0, 18, " (gold frame shows it), FIRE to play.");
     cputsxy(0, 19, " Bring on a new piece, or move one");
     cputsxy(0, 20, " already on the track.");
     cputsxy(0, 23, "        FIRE or a key for more...");
@@ -988,7 +976,7 @@ static void show_instructions(void)
     cputsxy(0, 4,  " an extra roll - and there you are");
     cputsxy(0, 5,  " safe: you cannot be captured.");
     cputsxy(0, 7,  "CAPTURE");
-    cputsxy(0, 8,  " In the shared middle column, land");
+    cputsxy(0, 8,  " In the shared middle row, land");
     cputsxy(0, 9,  " on an opponent's piece to send it");
     cputsxy(0, 10, " home to their start. (Rosettes are");
     cputsxy(0, 11, " always safe.)");
@@ -1003,7 +991,7 @@ static void show_instructions(void)
     cputsxy(0, 23, "     FIRE or a key: see the path...");
     wait_action();
 
-    show_path_demo();           /* page 3: animated white/green path */
+    show_path_demo();           /* page 3: animated Light/Dark path */
 }
 
 #ifndef UR_A5200   /* leaderboard is online (N:HTTP) — A8 only */
@@ -1087,7 +1075,7 @@ static void run_and_show(bool ai1)
         }
         show_result(winner == 0 ? " YOU WIN! " : " YOU LOSE ");
     } else {
-        show_result(winner == 0 ? " LIGHT (WHITE) WINS! " : " DARK (GREEN) WINS! ");
+        show_result(winner == 0 ? " LIGHT (WHITE) WINS! " : " DARK (BLACK) WINS! ");
     }
     atari_board_dli_off();              /* flat field back for the menu/title */
     atari_pmg_tokens_clear();           /* no stray token discs over the menu */

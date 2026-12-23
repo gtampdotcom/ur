@@ -46,7 +46,7 @@ emulated rig (FujiNet-PC RS232 + DOSBox-X + FreeDOS). See
 [`src/dos/CLAUDE.md`](src/dos/CLAUDE.md).
 
 All four targets now have a working platform layer with local play **and FujiNet
-online**: **Atari** (carved board + PMG two-tone tokens + DLI sheen + POKEY),
+online**: **Atari** (big carved board in its own DLI-switched charset + POKEY),
 **Adam** (carved Graphics-II board + sprite tokens + SN76489), **C64** (big carved
 multicolor board in VIC bank 3 + SID), and
 **Apple II** (lo-res *and* double-hi-res 16-colour boards + 1-bit speaker) — plus a
