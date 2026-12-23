@@ -13,6 +13,11 @@ XDFTOOL     ?= $(HOME)/dev/toolchains/pyenv/bin/xdftool
 
 AMIGA_FLAGS := -mcrt=nix13 -m68000 -O2 -Wall -Wextra \
                -I$(SRC_DIR)/amiga -I$(SRC_DIR)/sms $(COMMON_INC)
+# The PixelLab title picture (tools/title-pc.py -> src/common/title_pc.h);
+# without the header the procedural ziggurat scene is drawn instead.
+ifneq ($(wildcard $(SRC_DIR)/common/title_pc.h),)
+AMIGA_FLAGS += -DUR_PIC_TITLE
+endif
 AMIGA_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/amiga/*.c)
 
 .PHONY: amiga

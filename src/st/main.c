@@ -143,7 +143,22 @@ static void frect(int x, int y, int w, int h, uint16_t c)
     int xx, yy;
     for (yy = y; yy < y + h; yy++) for (xx = x; xx < x + w; xx++) pix(xx, yy, c);
 }
-static void clr(uint16_t c) { frectw(0, 0, SCRW, SCRH, c); }
+#ifdef UR_PIC_TITLE           /* the PixelLab ziggurat title (art/title/SOURCES.md) */
+#if defined(UR_TT) || defined(UR_FALCON)
+#define TITLE_WANT_FULL       /* 36 colours: TT palette 128.. / Falcon RGB565 */
+#else
+#define TITLE_WANT_16         /* ST/STe: the title's own 16-colour palette */
+static int title_pal;         /* the title palette is up: clr() puts ours back */
+#endif
+#include "title_pc.h"
+#endif
+static void clr(uint16_t c)
+{
+#ifdef TITLE_WANT_16
+    if (title_pal) { Setpalette((void *)ur_palette); title_pal = 0; }
+#endif
+    frectw(0, 0, SCRW, SCRH, c);
+}
 
 #ifdef UR_FALCON
 /* truecolor-only: a vertical gradient rect (top colour -> bottom colour), for lit
@@ -179,6 +194,7 @@ static void diamond(int cx, int cy, int r, uint16_t c)
     }
 }
 
+#ifndef UR_PIC_TITLE
 /* ---- title scene: the Great Ziggurat of Ur at dusk --------------------- *
  * Procedural, like all our art. Oblique-projection boxes: lit front face,
  * sand-lit top ledge, shaded right side. */
@@ -246,6 +262,66 @@ static void title_scene(void)
     frect(167, 96, 1, 44, C_BRICK);
 }
 
+#else
+/* the PixelLab title picture, unpacked a row at a time */
+static void title_scene(void)
+{
+    static uint8_t row[TITLE_W];
+#ifdef TITLE_WANT_16
+    const unsigned char *p = title16_rle;
+#else
+    const unsigned char *p = title_rle;
+#endif
+    int y;
+#ifdef TITLE_WANT_FULL
+    int x;
+#endif
+#if defined(UR_FALCON)
+    uint16_t c565[TITLE_NCOL];
+    for (x = 0; x < TITLE_NCOL; x++)
+        c565[x] = RGB(title_rgb[x*3] >> 3, title_rgb[x*3+1] >> 2, title_rgb[x*3+2] >> 3);
+    for (y = 0; y < TITLE_H; y++) {
+        title_row(&p, row);
+        for (x = 0; x < TITLE_W; x++) fbuf[(long)y * SCRW + x] = c565[row[x]];
+    }
+#elif defined(UR_TT)
+    for (y = 0; y < TITLE_H; y++) {          /* palette 128.. set in video_init */
+        title_row(&p, row);
+        for (x = 0; x < TITLE_W; x++) pix(x, y, (uint16_t)(128 + row[x]));
+    }
+#else
+    static uint16_t pal[16];
+    int i, g;
+    for (i = 0; i < 16; i++) {
+        int r = title16_rgb[i*3], gg = title16_rgb[i*3+1], b = title16_rgb[i*3+2];
+#ifdef UR_STE
+        pal[i] = STE(r >> 4, gg >> 4, b >> 4);
+#else
+        pal[i] = (uint16_t)(((r >> 5) << 8) | ((gg >> 5) << 4) | (b >> 5));
+#endif
+    }
+    for (y = 0; y < TITLE_H; y++) {          /* 16 pixels -> 4 plane words */
+        uint16_t *w = (uint16_t *)(scr + (long)y * STRIDE);
+        title_row(&p, row);
+        for (g = 0; g < TITLE_W / 16; g++, w += 4) {
+            uint16_t p0 = 0, p1 = 0, p2 = 0, p3 = 0;
+            for (i = 0; i < 16; i++) {
+                uint8_t v = row[g * 16 + i];
+                uint16_t m = (uint16_t)(0x8000u >> i);
+                if (v & 1) p0 |= m;
+                if (v & 2) p1 |= m;
+                if (v & 4) p2 |= m;
+                if (v & 8) p3 |= m;
+            }
+            w[0] = p0; w[1] = p1; w[2] = p2; w[3] = p3;
+        }
+    }
+    Setpalette((void *)pal);
+    title_pal = 1;
+#endif
+}
+#endif
+
 /* font8 glyph (8x8, 1bpp) at pixel (px,py) in colour c; transparent background */
 static void glyph(int px, int py, char ch, uint16_t c)
 {
@@ -263,6 +339,19 @@ static void text(int px, int py, const char *s, uint16_t c)
 {
     for (; *s; s++, px += 8) glyph(px, py, *s, c);
 }
+/* text over the title picture: a dark outline keeps it readable */
+#ifdef UR_PIC_TITLE
+static void ttext(int px, int py, const char *s, uint16_t c)
+{
+    int dx, dy;
+    for (dy = -1; dy <= 1; dy++)
+        for (dx = -1; dx <= 1; dx++)
+            if (dx || dy) text(px + dx, py + dy, s, C_SHADOW);
+    text(px, py, s, c);
+}
+#else
+#define ttext text
+#endif
 static void text_u(int px, int py, uint8_t v, uint16_t c)   /* 0..99 */
 {
     char b[3]; int n = 0;
@@ -556,6 +645,11 @@ static void video_init(void)
     for (i = 0; i < 32; i++) tt_pal[TT_FACE0 + i] = lerp444(0x04AF, 0x0026, (int)i, 31);
     for (i = 0; i < 16; i++) tt_pal[TT_SAND0 + i] = lerp444(0x0FEC, 0x0B82, (int)i, 15);
     for (i = TT_SAND0 + 16; i < 256; i++) tt_pal[i] = 0;
+#ifdef UR_PIC_TITLE
+    for (i = 0; i < TITLE_NCOL; i++)           /* the title picture at 128..  */
+        tt_pal[128 + i] = (uint16_t)(((title_rgb[i*3] >> 4) << 8) |
+                          ((title_rgb[i*3+1] >> 4) << 4) | (title_rgb[i*3+2] >> 4));
+#endif
     Setscreen((void *)scr, (void *)scr, -1);   /* our buffer; rez via EsetShift  */
     EsetShift(0x0700);                         /* TT shifter: TT low 320x480x8   */
     EsetPalette(0, 256, tt_pal);               /* TT XBIOS: all 256 entries      */
@@ -572,19 +666,23 @@ static int title_menu(void)        /* returns vs_ai (1 = vs computer) */
 {
     int k;
     title_scene();                 /* the Great Ziggurat of Ur at dusk */
+#ifdef UR_PIC_TITLE
+    ttext(64, 58, "MESOPOTAMIA - C.2600 BCE", C_SHELL);   /* under the logo */
+#else
     text(80, 8, "THE ROYAL GAME OF UR", C_GOLD);
     text(64, 20, "MESOPOTAMIA - C.2600 BCE", C_SHELL);
-    text(88, 152, "1) TWO PLAYERS", C_WHITE);
-    text(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
-    text(104, 180, "SELECT 1 OR 2:", C_SHELL);
+#endif
+    ttext(88, 152, "1) TWO PLAYERS", C_WHITE);
+    ttext(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
+    ttext(104, 180, "SELECT 1 OR 2:", C_SHELL);
 #if defined(UR_FALCON)
-    text(224, 192, "ATARI FALCON", C_GREY);
+    ttext(224, 192, "ATARI FALCON", C_GREY);
 #elif defined(UR_TT)
-    text(248, 192, "ATARI TT", C_GREY);
+    ttext(248, 192, "ATARI TT", C_GREY);
 #elif defined(UR_STE)
-    text(240, 192, "ATARI STE", C_GREY);
+    ttext(240, 192, "ATARI STE", C_GREY);
 #else
-    text(256, 192, "ATARI ST", C_GREY);
+    ttext(256, 192, "ATARI ST", C_GREY);
 #endif
     play_hymn();                   /* the Hurrian Hymn, once, skippable by a key */
     for (;;) {
@@ -600,8 +698,8 @@ int main(void)
     for (;;) {
         uint8_t winner = ur_run_game((uint8_t)title_menu());
         title_scene();             /* victory beneath the ziggurat */
-        text(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
-        text(108, 176, "PRESS ANY KEY", C_SHELL);
+        ttext(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
+        ttext(108, 176, "PRESS ANY KEY", C_SHELL);
         plat_wait();
     }
     return 0;

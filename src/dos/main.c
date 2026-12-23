@@ -29,6 +29,12 @@
 #include "ur_game.h"          /* shared controller + plat.h + ur.h */
 #include "music.h"            /* the Hurrian Hymn melody data (shared) */
 #include "font8.h"            /* shared 1bpp 8x8 font (from src/sms; -I in dos.mk) */
+#ifdef UR_PIC_TITLE           /* the PixelLab ziggurat title (art/title/SOURCES.md) */
+#define TITLE_WANT_FULL
+#define TITLE_FAR __far       /* ~15 KB of picture: its own far segment */
+#include "title_pc.h"
+#define PIC0 128              /* DAC 128.. = the title picture's colours */
+#endif
 
 #ifdef UR_ONLINE
 #include <dos.h>              /* _dos_getvect: is an INT F5 handler installed? */
@@ -106,6 +112,7 @@ static void diamond(int cx, int cy, int r, uint16_t c)
     }
 }
 
+#ifndef UR_PIC_TITLE
 /* ---- title scene: the Great Ziggurat of Ur at dusk --------------------- *
  * Procedural, like all our art. Oblique-projection boxes: lit front face,
  * sand-lit top ledge, shaded right side. */
@@ -155,6 +162,20 @@ static void title_scene(void)
     frect(167, 96, 1, 44, C_BRICK);
 }
 
+#else
+/* the PixelLab title picture, unpacked a row at a time into VGA memory */
+static void title_scene(void)
+{
+    static uint8_t row[TITLE_W];
+    const unsigned char __far *p = title_rle;
+    unsigned y, x;
+    for (y = 0; y < TITLE_H; y++) {
+        title_row(&p, row);
+        for (x = 0; x < TITLE_W; x++) fbuf[y * 320u + x] = (uint8_t)(PIC0 + row[x]);
+    }
+}
+#endif
+
 /* font8 glyph (8x8, 1bpp) at pixel (px,py) in colour c; transparent background */
 static void glyph(int px, int py, char ch, uint16_t c)
 {
@@ -172,6 +193,19 @@ static void text(int px, int py, const char *s, uint16_t c)
 {
     for (; *s; s++, px += 8) glyph(px, py, *s, c);
 }
+/* text over the title picture: a dark outline keeps it readable */
+#ifdef UR_PIC_TITLE
+static void ttext(int px, int py, const char *s, uint16_t c)
+{
+    int dx, dy;
+    for (dy = -1; dy <= 1; dy++)
+        for (dx = -1; dx <= 1; dx++)
+            if (dx || dy) text(px + dx, py + dy, s, C_SHADOW);
+    text(px, py, s, c);
+}
+#else
+#define ttext text
+#endif
 static void text_u(int px, int py, uint8_t v, uint16_t c)   /* 0..99 */
 {
     char b[3]; int n = 0;
@@ -182,9 +216,11 @@ static void text_u(int px, int py, uint8_t v, uint16_t c)   /* 0..99 */
 #ifdef UR_ONLINE
 static void text_u16(int px, int py, uint16_t v, uint16_t c)   /* 0..65535 */
 {
-    char b[6]; int n = 0, i;
+    char b[6], t[6]; int n = 0, i;
     do { b[n++] = (char)('0' + v % 10); v /= 10; } while (v);
-    for (i = n - 1; i >= 0; i--, px += 8) glyph(px, py, b[i], c);
+    for (i = 0; i < n; i++) t[i] = b[n - 1 - i];
+    t[n] = 0;
+    ttext(px, py, t, c);              /* outlined: it also sits on the title */
 }
 #endif
 
@@ -826,6 +862,10 @@ static void video_init(void)
     dacramp(SKY0,  64,  0,  4, 17, 55, 29,  8);   /* night -> dusk amber */
     dacramp(FACE0, 32, 17, 42, 63,  0,  8, 25);   /* C_HI -> C_SH        */
     dacramp(SAND0, 16, 63, 59, 50, 46, 34,  8);   /* sand -> brick       */
+#ifdef UR_PIC_TITLE
+    for (i = 0; i < TITLE_NCOL; i++)
+        dacset(PIC0 + i, title_rgb[i*3] >> 2, title_rgb[i*3+1] >> 2, title_rgb[i*3+2] >> 2);
+#endif
     fbuf = (uint8_t __far *)MK_FP(0xA000, 0);
     snd_silence();                             /* quiet the speaker at boot */
 }
@@ -834,29 +874,33 @@ static int title_menu(void)        /* draws the title + menu; returns the key */
 {
     int k;
     title_scene();                 /* the Great Ziggurat of Ur at dusk */
-    text(80, 8, "THE ROYAL GAME OF UR", C_GOLD);
-    text(64, 20, "MESOPOTAMIA - C.2600 BCE", C_SHELL);
+#ifdef UR_PIC_TITLE
+    ttext(64, 58, "MESOPOTAMIA - C.2600 BCE", C_SHELL);   /* under the logo */
+#else
+    ttext(80, 8, "THE ROYAL GAME OF UR", C_GOLD);
+    ttext(64, 20, "MESOPOTAMIA - C.2600 BCE", C_SHELL);
+#endif
 #ifdef UR_ONLINE
-    text(8, 148, "SERVER", C_GREY);
-    text(64, 148, g_host, C_SHELL);
+    ttext(8, 148, "SERVER", C_GREY);
+    ttext(64, 148, g_host, C_SHELL);
     if (g_name[0]) {
-        text(200, 148, g_name, C_SHELL);
-        glyph(200 + 8 * (int)strlen(g_name) + 8, 148, 'W', C_GREY);
+        ttext(200, 148, g_name, C_SHELL);
+        ttext(200 + 8 * (int)strlen(g_name) + 8, 148, "W", C_GREY);
         text_u16(200 + 8 * (int)strlen(g_name) + 16, 148, g_wins, C_WHITE);
     }
-    text(24, 160,  "1) TWO PLAYERS", C_WHITE);
-    text(24, 170,  "2) VS COMPUTER", C_WHITE);
-    text(24, 180,  "3) ONLINE",      C_WHITE);
-    text(184, 160, "4) SET NAME",    C_WHITE);
-    text(184, 170, "5) SET HOST",    C_WHITE);
-    text(184, 180, "6) TOP TEN",     C_WHITE);
-    text(24, 192, "SELECT 1-6:", C_SHELL);
+    ttext(24, 160,  "1) TWO PLAYERS", C_WHITE);
+    ttext(24, 170,  "2) VS COMPUTER", C_WHITE);
+    ttext(24, 180,  "3) ONLINE",      C_WHITE);
+    ttext(184, 160, "4) SET NAME",    C_WHITE);
+    ttext(184, 170, "5) SET HOST",    C_WHITE);
+    ttext(184, 180, "6) TOP TEN",     C_WHITE);
+    ttext(24, 192, "SELECT 1-6:", C_SHELL);
 #else
-    text(88, 152, "1) TWO PLAYERS", C_WHITE);
-    text(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
-    text(104, 180, "SELECT 1 OR 2:", C_SHELL);
+    ttext(88, 152, "1) TWO PLAYERS", C_WHITE);
+    ttext(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
+    ttext(104, 180, "SELECT 1 OR 2:", C_SHELL);
 #endif
-    text(272, 192, "IBM PC", C_GREY);
+    ttext(272, 192, "IBM PC", C_GREY);
     play_hymn();                   /* the Hurrian Hymn, once, skippable by a key */
     k = waitkey();
     if (k == 27) {                 /* ESC: back to DOS (text mode restored) */
@@ -876,8 +920,8 @@ static void run_and_show(uint8_t ai1)
     if (ai1 && winner == 0) { g_wins++; profile_save(); }
 #endif
     title_scene();                 /* victory beneath the ziggurat */
-    text(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
-    text(108, 176, "PRESS ANY KEY", C_SHELL);
+    ttext(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
+    ttext(108, 176, "PRESS ANY KEY", C_SHELL);
     plat_wait();
 }
 

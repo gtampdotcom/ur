@@ -25,6 +25,11 @@ ifeq ($(TT),1)
 ST_DEFS    += -DUR_TT
 ST_PRG     := ur-tt.prg
 endif
+# The PixelLab title picture (tools/title-pc.py -> src/common/title_pc.h);
+# without the header the procedural ziggurat scene is drawn instead.
+ifneq ($(wildcard $(SRC_DIR)/common/title_pc.h),)
+ST_DEFS    += -DUR_PIC_TITLE
+endif
 ST_FLAGS   := -std=c99 -O2 -Wall -Wextra $(ST_DEFS) -I$(SRC_DIR)/st -I$(SRC_DIR)/sms $(COMMON_INC)
 ST_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/st/*.c)
 

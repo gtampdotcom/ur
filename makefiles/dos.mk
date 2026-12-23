@@ -15,6 +15,11 @@ DOS_CC     ?= $(WATCOM_DIR)/binl64/owcc
 DOS_ENV    := WATCOM=$(WATCOM_DIR) INCLUDE=$(WATCOM_DIR)/h PATH=$(WATCOM_DIR)/binl64:$$PATH
 DOS_FLAGS  := -bdos -mcmodel=s -O2 -fno-stack-check -DUR_DOS \
               -I$(SRC_DIR)/dos -I$(SRC_DIR)/sms $(COMMON_INC)
+# The PixelLab title picture (tools/title-pc.py -> src/common/title_pc.h);
+# without the header the procedural ziggurat scene is drawn instead.
+ifneq ($(wildcard $(SRC_DIR)/common/title_pc.h),)
+DOS_FLAGS   += -DUR_PIC_TITLE
+endif
 DOS_SOURCES := $(COMMON_SOURCES) $(UR_GAME_SRC) $(wildcard $(SRC_DIR)/dos/*.c)
 
 # fujinet-lib (downloaded release): same N: API + wire protocol as the other four.

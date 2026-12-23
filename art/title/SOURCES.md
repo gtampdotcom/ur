@@ -11,10 +11,21 @@ converted to a C header by `tools/title-art.py`:
     tools/title-art.py  gg      build/title-gg.png    src/sms/title_gg.h
     tools/title-logo.py genesis art/title/genesis.png build/title-genesis.png
     tools/title-art.py  genesis build/title-genesis.png src/genesis/title.h
+    tools/title-logo.py pc      art/title/genesis.png build/title-pc.png
+    tools/title-pc.py           build/title-pc.png    src/common/title_pc.h
 
 If a header is missing, the port's build falls back to its plain text title
 (`-DUR_SMS_TITLE` / `-DUR_GG_TITLE` / `-DUR_GENESIS_TITLE` are set only when
-the header exists).
+the header exists). DOS, the Atari ST family and the Amiga share
+`src/common/title_pc.h` (`-DUR_PIC_TITLE`); without it they draw the old
+procedural ziggurat.
+
+The "pc" picture is `genesis.png` cropped to 320x200 (rows 14-213) with the
+logo: 36 colours. `title_pc.h` holds it twice, row-RLE coded: all 36 colours
+(DOS VGA and the TT at palette 128+, the Falcon as RGB565; ~15 KB) and a
+16-colour version for the ST, STe and Amiga (~12 KB) that keeps the menu text
+colours in their usual palette slots, so the text code is unchanged. Menu
+text over the picture gets a dark outline.
 
 | File | Screen | PixelLab job | How |
 |---|---|---|---|

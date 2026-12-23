@@ -17,6 +17,11 @@
 > `-mcrt=nix13`).
 > Verified end-to-end in MAME `a500` (KS1.3): boot from ADF → title → menus →
 > full vs-AI game with green destination markers.
+>
+> **Title picture:** with `src/common/title_pc.h` present (`-DUR_PIC_TITLE`) the
+> title and win screens show the PixelLab ziggurat-at-dusk picture with the gold
+> logo instead of the procedural scene, menu text outlined in `C_SHADOW` (`ttext`).
+> See `art/title/SOURCES.md` and `tools/title-pc.py`. The Amiga uses the 16-colour version: `title_scene()` writes the 4 planes directly and sets the title palette with SetRGB4; `clr()` restores `ur_rgb`.
 
 > Parent context: [`/CLAUDE.md`](../../CLAUDE.md). Sibling reference:
 > [`src/st/CLAUDE.md`](../st/CLAUDE.md) — when editing shared-look code here,

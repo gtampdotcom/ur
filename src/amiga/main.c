@@ -79,7 +79,23 @@ static void frectw(int x, int y, int w, int h, uint16_t c)
     RectFill(rport, x, y, x + w - 1, y + h - 1);
 }
 static void frect(int x, int y, int w, int h, uint16_t c) { frectw(x, y, w, h, c); }
-static void clr(uint16_t c) { frectw(0, 0, SCRW, SCRH, c); }
+#ifdef UR_PIC_TITLE           /* the PixelLab ziggurat title (art/title/SOURCES.md) */
+#define TITLE_WANT_16         /* its own 16 colours (text slots kept, see the tool) */
+#include "title_pc.h"
+static int title_pal;         /* the title palette is up: clr() puts ours back */
+#endif
+static void clr(uint16_t c)
+{
+#ifdef UR_PIC_TITLE
+    if (title_pal) {
+        int i;
+        for (i = 0; i < 16; i++)
+            SetRGB4(&scr->ViewPort, i, ur_rgb[i][0], ur_rgb[i][1], ur_rgb[i][2]);
+        title_pal = 0;
+    }
+#endif
+    frectw(0, 0, SCRW, SCRH, c);
+}
 static void hline(int x, int y, int w, uint16_t c) { frectw(x, y, w, 1, c); }
 
 /* filled circle + filled diamond (motifs / tokens) as blitter runs, one per
@@ -101,6 +117,7 @@ static void diamond(int cx, int cy, int r, uint16_t c)
     }
 }
 
+#ifndef UR_PIC_TITLE
 /* ---- title scene: the Great Ziggurat of Ur at dusk ---------------------- *
  * Same procedural scene as the ST family; the dusk band uses the STe's
  * two-shade treatment since the Amiga has the same 4096-colour palette. */
@@ -151,6 +168,36 @@ static void title_scene(void)
     frect(167, 96, 1, 44, C_BRICK);
 }
 
+#else
+/* the PixelLab title picture: unpack a row, pack 8 pixels into each plane byte */
+static void title_scene(void)
+{
+    static uint8_t row[TITLE_W];
+    const unsigned char *p = title16_rle;
+    int x, y, i;
+    for (y = 0; y < TITLE_H; y++) {
+        ULONG off = (ULONG)y * bpr;
+        title_row(&p, row);
+        for (x = 0; x < TITLE_W; x += 8, off++) {
+            UBYTE b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+            for (i = 0; i < 8; i++) {
+                uint8_t v = row[x + i];
+                UBYTE m = (UBYTE)(0x80u >> i);
+                if (v & 1) b0 |= m;
+                if (v & 2) b1 |= m;
+                if (v & 4) b2 |= m;
+                if (v & 8) b3 |= m;
+            }
+            plane[0][off] = b0; plane[1][off] = b1; plane[2][off] = b2; plane[3][off] = b3;
+        }
+    }
+    for (i = 0; i < 16; i++)
+        SetRGB4(&scr->ViewPort, i, title16_rgb[i*3] >> 4, title16_rgb[i*3+1] >> 4,
+                title16_rgb[i*3+2] >> 4);
+    title_pal = 1;
+}
+#endif
+
 /* font8 glyph (8x8, 1bpp) at pixel (px,py) in colour c; transparent background */
 static void glyph(int px, int py, char ch, uint16_t c)
 {
@@ -168,6 +215,19 @@ static void text(int px, int py, const char *s, uint16_t c)
 {
     for (; *s; s++, px += 8) glyph(px, py, *s, c);
 }
+/* text over the title picture: a dark outline keeps it readable */
+#ifdef UR_PIC_TITLE
+static void ttext(int px, int py, const char *s, uint16_t c)
+{
+    int dx, dy;
+    for (dy = -1; dy <= 1; dy++)
+        for (dx = -1; dx <= 1; dx++)
+            if (dx || dy) text(px + dx, py + dy, s, C_SHADOW);
+    text(px, py, s, c);
+}
+#else
+#define ttext text
+#endif
 static void text_u(int px, int py, uint8_t v, uint16_t c)   /* 0..99 */
 {
     char b[3]; int n = 0;
@@ -584,12 +644,16 @@ static int title_menu(void)        /* returns vs_ai (1 = vs computer) */
 {
     int k;
     title_scene();                 /* the Great Ziggurat of Ur at dusk */
+#ifdef UR_PIC_TITLE
+    ttext(64, 58, "MESOPOTAMIA - C.2600 BCE", C_SHELL);   /* under the logo */
+#else
     text(80, 8, "THE ROYAL GAME OF UR", C_GOLD);
     text(64, 20, "MESOPOTAMIA - C.2600 BCE", C_SHELL);
-    text(88, 152, "1) TWO PLAYERS", C_WHITE);
-    text(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
-    text(104, 180, "SELECT 1 OR 2:", C_SHELL);
-    text(200, 192, "COMMODORE AMIGA", C_GREY);
+#endif
+    ttext(88, 152, "1) TWO PLAYERS", C_WHITE);
+    ttext(60, 164, "2) ONE PLAYER VS COMPUTER", C_WHITE);
+    ttext(104, 180, "SELECT 1 OR 2:", C_SHELL);
+    ttext(200, 192, "COMMODORE AMIGA", C_GREY);
     play_hymn();                   /* the Hurrian Hymn, once, skippable by a key */
     for (;;) {
         k = waitkey();
@@ -604,8 +668,8 @@ int main(void)
     for (;;) {
         uint8_t winner = ur_run_game((uint8_t)title_menu());
         title_scene();             /* victory beneath the ziggurat */
-        text(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
-        text(108, 176, "PRESS ANY KEY", C_SHELL);
+        ttext(winner ? 120 : 116, 156, winner ? "DARK WINS!" : "LIGHT WINS!", C_GOLD);
+        ttext(108, 176, "PRESS ANY KEY", C_SHELL);
         plat_wait();
     }
     return 0;

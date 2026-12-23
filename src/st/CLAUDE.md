@@ -26,6 +26,11 @@
 > osbind.h). Verified in Hatari `--machine ste` / `--machine tt` (EmuTOS 1.4).
 > **Still planned:** STe/Falcon DMA sound + the blitter.
 >
+> **Title picture:** with `src/common/title_pc.h` present (`-DUR_PIC_TITLE`) the
+> title and win screens show the PixelLab ziggurat-at-dusk picture with the gold
+> logo instead of the procedural scene, menu text outlined in `C_SHADOW` (`ttext`).
+> See `art/title/SOURCES.md` and `tools/title-pc.py`. ST/STe use the 16-colour version: `title_scene()` writes the planes directly and loads its palette; `clr()` restores `ur_palette`. TT and Falcon use the 36-colour version (TT palette 128+, Falcon RGB565).
+>
 > **itch page art:** `tools/ziggurat-banner.c` renders this title scene as
 > `docs/itch/banner.png` (960×400) + `cover.png` (630×500) — see the header comment.
 >

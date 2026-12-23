@@ -5,6 +5,7 @@
   tools/title-logo.py sms     art/title/sms.png     build/title-sms.png
   tools/title-logo.py genesis art/title/genesis.png build/title-genesis.png
   tools/title-logo.py gg      art/title/gg.png      build/title-gg.png
+  tools/title-logo.py pc      art/title/genesis.png build/title-pc.png
 
 Letters come from art/title/font-atlas.png (a PixelLab create_font atlas: 8x10
 cells of 16px, black glyphs on transparent, in the order of ORDER below), so
@@ -14,6 +15,8 @@ size under the small line; on the Game Gear's 160px screen the small line is
 split ("THE ROYAL" / "GAME OF") and stacked beside a double-size "UR".
 gg: the picture is first cut to 16 colours minus the logo's, in 12-bit colour,
 so that picture + logo fit the Game Gear's 16-colour background palette.
+pc: the Genesis picture cropped to 320x200 (sky above, sand below) for the
+DOS, Atari ST/STe/TT/Falcon and Amiga titles (tools/title-pc.py converts it).
 The result then goes through tools/title-art.py like any title picture.
 """
 import sys
@@ -31,11 +34,14 @@ STYLE = {
     "gg":      dict(ramp=[(255, 255, 187), (255, 204, 68), (221, 136, 17), (153, 68, 0)],
                     outline=(68, 0, 0), shadow=(0, 0, 0)),
 }
+STYLE["pc"] = STYLE["genesis"]
 LAYOUT = {           # (top y of the small line, gap, centre x)
     "sms": (3, 2, 128),
     "genesis": (4, 3, 160),
     "gg": (4, 2, 80),
+    "pc": (3, 3, 160),
 }
+CROP = {"pc": (0, 14, 320, 214)}     # the Genesis picture is 320x224
 
 def glyphs(path):
     at = Image.open(path).convert("RGBA")
@@ -88,6 +94,8 @@ def main():
     tgt, src, dst = sys.argv[1:]
     g = glyphs("art/title/font-atlas.png")
     im = Image.open(src).convert("RGB")
+    if tgt in CROP:
+        im = im.crop(CROP[tgt])
     top, gap, cx = LAYOUT[tgt]
     if tgt == "gg":
         st = STYLE[tgt]

@@ -18,6 +18,11 @@
 > the Online option degrades to a message. `make dos` → `build/dos/ur.exe`
 > (a ~24 KB real-mode MZ executable; `ONLINE=0` builds a lib-less local-only
 > variant).
+>
+> **Title picture:** with `src/common/title_pc.h` present (`-DUR_PIC_TITLE`) the
+> title and win screens show the PixelLab ziggurat-at-dusk picture with the gold
+> logo instead of the procedural scene, menu text outlined in `C_SHADOW` (`ttext`).
+> See `art/title/SOURCES.md` and `tools/title-pc.py`. DOS uses the 36-colour version at DAC 128+ (above the gradient ramps), so no palette swap is needed; the picture data is `__far` (its own segment).
 
 > Parent context: [`/CLAUDE.md`](../../CLAUDE.md). This layer implements the
 > `plat_*` contract from [`src/common`](../common/CLAUDE.md) via the shared
