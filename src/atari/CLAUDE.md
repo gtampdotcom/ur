@@ -79,6 +79,36 @@ FujiNet attaches to the Atari **SIO bus**. Use `fujinet-lib` (atari target) for 
 `N:` device; the Atari was FujiNet's original platform, so support is the most
 mature here. See [`src/net/CLAUDE.md`](../net/CLAUDE.md).
 
+### Atari 5200 FujiNet cartridge (`make a5200 ONLINE=1`)
+
+The 5200 build has a second variant, `build/a5200/ur-fujinet.a52` (`-DUR_A5200_NET`),
+for FujiNet's 5200 cartridge (prototypes in testing, production from Jan 2027).
+`UR_NET` in `main.c` turns on the same online code as the A8: Online, Leaderboard,
+the profile appkey and the lobby handoff. Differences from the A8:
+
+- **Bus:** the cart is a mailbox at `$B000-$B7FF` in the ROM window, not SIO.
+  The build links `fujinet-lib`'s `atari5200` target, **v5.1.1** (the first
+  release with it; the A8 stays on its own pin), with the library's linker
+  config, vendored as `a5200-fujinet.cfg`: code `$4000-$AFFF`, the hole at
+  `$B000-$B7FF`, ONCE and spare ROM at `$B800`.
+- **Stamp and check:** `tools/atari5200-romstamp.py` (vendored from fujinet-lib)
+  writes the "FUJI" claim at `$BFE0` and fails the build on anything that breaks
+  the cart's bus contract: stores into the cart window, page-crossing reads of
+  `$B500-$B7FF`, read-modify-write, `JMP ($xxFF)`.
+- **Old cc65:** the release lib is built with a current cc65. On cc65 2.18/2.19
+  (`CSP_COMPAT=1`, auto-detected) the build adds `csp_compat.s` and
+  `ldptr_compat.s` (the `ldptr10sp`/`ldptr1ysp` helpers new in 2025).
+- **Presence:** `network_init()` always succeeds, and a call to an absent cart
+  only fails after its 6–91 s timeout. So every network path first checks
+  `fuji_a5200_present()` (the "FN" magic in the mailbox); without the cart,
+  Online says "No FujiNet cartridge found." and the profile load is skipped.
+- **Name entry:** no keyboard, so the name is dialled in with the stick or keypad
+  (2/8 letter, 4/6 move, FIRE or # saves). There is no host entry; the host comes
+  from the profile appkey, the lobby handoff, or the default.
+- **Not tested online:** no emulator here runs the 5200 cartridge's mailbox (only
+  FujiNet Go 5200 does). Checked in atari800 without it: the menu, name entry,
+  the "no cartridge" path, the leaderboard error and local play.
+
 ## Build & run
 
 - **Compile/link:** `cc65 -t atari` (or `-t atarixl` for an XL/XE-targeted build),

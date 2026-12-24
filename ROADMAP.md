@@ -261,9 +261,11 @@ from the FujiNet 2026 year-in-review and FutureVision stock notes (18–19 Dec
 2026); "lib" means `fujinet-lib` already has a `bus/<platform>` target.
 
 **Add online play to ports we already have:**
-- [ ] **Atari 5200** — FujiNet cart prototypes in testing, first production
-      order Jan 2027; lib ✓ (`atari5200`). Our 5200 cart is the Atari layer, so
-      the A8 online code should carry over. Highest-value of this group.
+- [~] **Atari 5200** — FujiNet cart prototypes in testing, first production
+      order Jan 2027; lib ✓ (`atari5200`, v5.1.1). **Built:** `make a5200
+      ONLINE=1` → `ur-fujinet.a52` with the A8's online code, a stick/keypad
+      name entry and a cart-presence check; passes fujinet-lib's romstamp.
+      Still to do: test against a real FujiNet 5200 cart or FujiNet Go 5200.
 - [ ] **ColecoVision** — cart in development (board hw#69); lib ✓ (`coleco`).
       Shares the Adam layer, which already has online play.
 - [ ] **NES** — cart in development (hw#48); lib ✓ (`nes`). Needs a menu path

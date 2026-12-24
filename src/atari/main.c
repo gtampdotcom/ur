@@ -20,7 +20,12 @@
 #include "proto.h"
 #include "atarihw.h"
 #include "music.h"             /* the Hurrian Hymn title theme (shared melody) */
-#ifndef UR_A5200               /* the 5200 is a cartridge console: no FujiNet/SIO */
+/* UR_NET: FujiNet online play. Always on the A8; on the 5200 only in the
+ * FujiNet-cartridge build (make a5200 ONLINE=1 -> -DUR_A5200_NET). */
+#if !defined(UR_A5200) || defined(UR_A5200_NET)
+#define UR_NET 1
+#endif
+#ifdef UR_NET
 #include "fujinet-network.h"
 #include "fujinet-fuji.h"      /* fuji_*_appkey: persistent profile on the FujiNet SD */
 #endif
@@ -74,6 +79,24 @@ static uint16_t g_wins    = 0;   /* games won vs the computer (persisted)  */
 static char     g_host[33] = UR_DEFAULT_HOST;  /* server host/IP (<=32, persisted) */
 static char     g_net_url[64];   /* built: N:TCP://<host>:1234/            */
 static char     g_top_url[64];   /* built: N:HTTP://<host>:8080/top        */
+
+static void title_idle(void);   /* title music heartbeat (defined with the menu) */
+
+#ifdef UR_NET
+#ifdef UR_A5200
+/* The FujiNet 5200 cart paints "FN" + its protocol version into its mailbox
+ * window; on any other cart those bytes read as ROM filler. fujinet-lib's
+ * network_init() always succeeds, and a call to an absent cart only fails
+ * after its 6-91 s timeout, so check first. (fujinet-atari5200.h isn't in the
+ * release zip, hence the bare declaration.) */
+extern bool fuji_a5200_present(void);
+#define net_present() fuji_a5200_present()
+#else
+/* A8: SIO calls fail fast without FujiNet. A function, not a constant, so cc65
+ * doesn't flag the 5200-only early returns as unreachable. */
+static bool net_present(void) { return true; }
+#endif
+#endif
 
 static unsigned char cellx(unsigned char col) { return (unsigned char)(BOARD_X + col * 4); }
 static unsigned char celly(unsigned char row) { return (unsigned char)(BOARD_Y + row * 3); }
@@ -442,7 +465,7 @@ static void show_result(const char *banner)
     wait_action();
 }
 
-#ifndef UR_A5200   /* ===== FujiNet online + profile + keyboard entry: A8 only ===== */
+#ifdef UR_NET   /* ===== FujiNet online + profile + name/host entry ===== */
 /* ---- online mode (FujiNet N:TCP, server-authoritative) ------------------ */
 
 /* Poll for the next STATE. 1 = got one, 0 = disconnected/error, -1 = the player
@@ -509,17 +532,32 @@ static int8_t online_wait(ur_snapshot *snap)
 }
 
 /* Returns true if the player chose to bail out and play the computer locally. */
+/* An online failure before the game starts: a plain text screen (the board
+ * band isn't set up yet, so plat_draw would show board glyphs as junk). */
+static void net_fail(const char *msg)
+{
+    atari_text_mode();
+    clrscr();
+    center(10, msg);
+    center(23, "FIRE or a key to return");
+    wait_action();
+    atari_mode4_board();
+}
+
 static bool online_game(void)
 {
     ur_snapshot snap;
     uint8_t cmd[2 + UR_NAME_LEN + 2];  /* JOIN is type+version+name */
     int8_t picked, rc;
 
+    if (!net_present()) {
+        net_fail("No FujiNet cartridge found."); return false;
+    }
     if (network_init() != FN_ERR_OK) {
-        plat_draw(NO_ROLL, "network_init failed. FIRE/key."); wait_action(); return false;
+        net_fail("network_init failed."); return false;
     }
     if (network_open(g_net_url, OPEN_MODE_RW, 0) != FN_ERR_OK) {
-        plat_draw(NO_ROLL, "connect failed. FIRE/key."); wait_action(); return false;
+        net_fail("Could not connect to the server."); return false;
     }
     network_write(g_net_url, cmd, ur_proto_join(cmd, g_name));
 
@@ -595,11 +633,13 @@ static void build_urls(void)
     *p = 0;
 }
 
+#ifndef UR_A5200
 static bool is_host_char(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
            (c >= '0' && c <= '9') || c == '.' || c == '-';
 }
+#endif
 
 /* Load name + win count from our appkey. False if no FujiNet/SD (keeps defaults). */
 static bool profile_load(void)
@@ -608,6 +648,8 @@ static bool profile_load(void)
     uint16_t cnt = 0;
     unsigned char i, n;
 
+    if (!net_present())
+        return false;
     fuji_set_appkey_details(UR_CREATOR_ID, UR_APP_ID, DEFAULT);
     if (!fuji_read_appkey(UR_KEY_PROFILE, &cnt, buf) || cnt < UR_NAME_LEN + 2)
         return false;
@@ -648,6 +690,8 @@ static void profile_save(void)
     buf[UR_NAME_LEN + 2] = hl;
     for (i = 0; i < hl; i++)
         buf[UR_NAME_LEN + 3 + i] = (uint8_t)g_host[i];
+    if (!net_present())
+        return;
     fuji_set_appkey_details(UR_CREATOR_ID, UR_APP_ID, DEFAULT);
     fuji_write_appkey(UR_KEY_PROFILE, (uint16_t)(UR_NAME_LEN + 3 + hl), buf);
 }
@@ -662,6 +706,8 @@ static bool lobby_host_from_appkey(void)
     unsigned char i, j, start = 0;
     bool found = false;
 
+    if (!net_present())
+        return false;
     fuji_set_appkey_details(UR_LOBBY_CREATOR, UR_LOBBY_APP, DEFAULT);
     if (!fuji_read_appkey(UR_LOBBY_APPKEY, &cnt, buf) || cnt == 0)
         return false;
@@ -685,6 +731,80 @@ static bool lobby_host_from_appkey(void)
     return true;
 }
 
+#ifdef UR_A5200
+/* 5200: no keyboard, so the name is dialled in arcade-style: stick up/down
+ * (or keypad 2/8) cycles the letter under the cursor (A-Z, 0-9, space),
+ * left/right (keypad 4/6) moves between the UR_NAME_LEN slots, FIRE or # saves.
+ * The cursor is a caret under the slot: inverse text doesn't show on the 5200's
+ * text screen. */
+static const char k_name_chars[] = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+static unsigned char name_idx(char c)
+{
+    unsigned char i;
+    for (i = 0; k_name_chars[i]; i++)
+        if (k_name_chars[i] == c) return i;
+    return 0;
+}
+static void enter_name(void)
+{
+    char tmp[UR_NAME_LEN + 1];
+    unsigned char pos = 0, k, s, prev = 0x0F, idx;
+    char c;
+
+    for (k = 0; k < UR_NAME_LEN; k++)
+        tmp[k] = (g_name[0] && k < UR_NAME_LEN && g_name[k]) ? g_name[k] : ' ';
+    for (k = 0; k < UR_NAME_LEN && g_name[k]; k++) { }
+    if (k == 0) tmp[0] = 'A';
+    tmp[UR_NAME_LEN] = 0;
+
+    atari_text_mode();
+    clrscr();
+    revers(1); cputsxy(12, 2, " SET YOUR NAME "); revers(0);
+    cputsxy(2, 5,  "Stick up/down (keypad 2/8): letter");
+    cputsxy(2, 6,  "Stick left/right (keypad 4/6): move");
+    cputsxy(2, 7,  "FIRE or #: save");
+    cputsxy(2, 9,  "Shown on the leaderboard.");
+    cputsxy(2, 12, "Name:");
+    while (atari_trig()) { }
+    for (;;) {
+        for (k = 0; k < UR_NAME_LEN; k++) {
+            cputcxy((unsigned char)(8 + k), 12, tmp[k]);
+            cputcxy((unsigned char)(8 + k), 13, k == pos ? '^' : ' ');
+        }
+        if (atari_trig()) break;
+        s = atari_stick();
+        if (kbhit()) {                            /* keypad as a d-pad */
+            c = cgetc();
+            if (c == '#') break;
+            if (c == '2') s &= (unsigned char)~0x01;
+            if (c == '8') s &= (unsigned char)~0x02;
+            if (c == '4') s &= (unsigned char)~0x04;
+            if (c == '6') s &= (unsigned char)~0x08;
+            prev = 0x0F;                          /* every keypad press counts */
+            while (kbhit()) title_idle();         /* the keypad is level-triggered */
+        }
+        if (s != prev) {                          /* act on each new push */
+            idx = name_idx(tmp[pos]);
+            if (!(s & 0x01)) idx = (unsigned char)(idx + 1 < sizeof(k_name_chars) - 1 ? idx + 1 : 0);
+            if (!(s & 0x02)) idx = (unsigned char)(idx ? idx - 1 : sizeof(k_name_chars) - 2);
+            tmp[pos] = k_name_chars[idx];
+            if (!(s & 0x04) && pos > 0) pos--;
+            if (!(s & 0x08) && pos < UR_NAME_LEN - 1) pos++;
+            prev = s;
+        }
+        title_idle();                             /* keep the hymn going */
+    }
+    while (atari_trig()) { }
+
+    k = UR_NAME_LEN;
+    while (k > 0 && tmp[k - 1] == ' ') k--;       /* trim trailing spaces */
+    tmp[k] = 0;
+    for (pos = 0; pos <= k; pos++)
+        g_name[pos] = tmp[pos];
+    profile_save();
+    atari_mode4_board();
+}
+#else
 /* Keyboard entry of the player name (up to UR_NAME_LEN chars: A-Z/0-9/space),
  * saved to the profile appkey. Letters are upper-cased. */
 static void enter_name(void)
@@ -731,6 +851,9 @@ static void enter_name(void)
     atari_mode4_board();
 }
 
+#endif /* 5200 stick / A8 keyboard name entry */
+
+#ifndef UR_A5200
 /* Keyboard entry of the server host/IP. Rebuilds the N: URLs and saves it.
  * Joystick is hopeless for a hostname, so this reads the keyboard. */
 static void enter_host(void)
@@ -778,7 +901,8 @@ static void enter_host(void)
     profile_save();
     atari_mode4_board();
 }
-#endif /* !UR_A5200 (online + profile + keyboard entry) */
+#endif /* !UR_A5200 (host entry: keyboard only) */
+#endif /* UR_NET (online + profile + name/host entry) */
 
 /* Draw a horizontal run of `n` copies of `ch` at (x,y); `inv` selects the gold
  * (COLOR3) variant of a mode-4 glyph instead of lapis (COLOR2). */
@@ -810,7 +934,7 @@ static char title_screen(void)
 
     clrscr();
     atari_pmg_tokens_clear();                /* clear any tokens left from a game */
-#ifndef UR_A5200
+#ifdef UR_NET
     gotoxy(0, 0);
     cprintf("Server: %s", g_host);          /* where Online connects (menu 7) */
 #endif
@@ -818,9 +942,13 @@ static char title_screen(void)
     cputsxy(9, 1, " THE ROYAL GAME OF UR ");
     revers(0);
     cputsxy(5, 2, "Ur - Mesopotamia - c.2600 BCE");
-    if (g_name[0]) {
-        gotoxy(9, 3);
-        cprintf("Player %s   Wins %u", g_name, g_wins);
+    if (g_name[0]) {                          /* row 22: rows 3-18 are the board band */
+#ifdef UR_A5200
+        gotoxy(3, 22);
+#else
+        gotoxy(22, 22);
+#endif
+        cprintf("%s: %u wins", g_name, g_wins);
     }
 
 #ifdef UR_A5200
@@ -840,6 +968,36 @@ static char title_screen(void)
 
     /* no keyboard — the controller's numeric keypad stands in (digits read through
      * cgetc), and the stick + FIRE drive a highlight selector. */
+#ifdef UR_NET
+    /* FujiNet cartridge build: two columns, stick moves over all six. */
+    {
+        static const char k_keys[6] = { '1', '2', '3', '4', '5', '6' };
+        unsigned char sel = 1, s, prev = 0x0F, i;
+        cputsxy(3, 19, "1) Two players");  cputsxy(22, 19, "4) How to play");
+        cputsxy(3, 20, "2) vs Computer");  cputsxy(22, 20, "5) Set name");
+        cputsxy(3, 21, "3) Online");       cputsxy(22, 21, "6) Leaderboard");
+        cputsxy(3, 23, "Keypad 1-6  -or-  stick/FIRE");
+        while (atari_trig()) { }
+        for (;;) {
+            for (i = 0; i < 6; i++)
+                cputcxy((unsigned char)(i < 3 ? 1 : 20), (unsigned char)(19 + i % 3),
+                        sel == i ? '>' : ' ');
+            if (kbhit()) {
+                key = cgetc();
+                if (key >= '1' && key <= '6') break;
+            }
+            s = atari_stick();
+            if (s != prev) {
+                if (!(s & 0x01) && sel % 3) sel--;            /* up    */
+                if (!(s & 0x02) && sel % 3 != 2) sel++;       /* down  */
+                if (!(s & 0x04) && sel >= 3) sel -= 3;        /* left  */
+                if (!(s & 0x08) && sel < 3) sel += 3;         /* right */
+                prev = s;
+            }
+            if (atari_trig()) { key = k_keys[sel]; break; }
+            title_idle();
+        }
+#else
     cputsxy(3, 19, "1) Two players");
     cputsxy(3, 20, "2) One player vs computer");
     cputsxy(3, 21, "4) How to play");
@@ -861,6 +1019,7 @@ static char title_screen(void)
             if (atari_trig()) { key = (char)(sel == 0 ? '1' : '2'); break; }
             title_idle();                     /* keep the music going while waiting */
         }
+#endif
         while (atari_trig()) { }
         while (kbhit()) { }                   /* drain the held key before play */
     }
@@ -994,7 +1153,7 @@ static void show_instructions(void)
     show_path_demo();           /* page 3: animated Light/Dark path */
 }
 
-#ifndef UR_A5200   /* leaderboard is online (N:HTTP) — A8 only */
+#ifdef UR_NET   /* leaderboard is online (N:HTTP) */
 /* Fetch the compact /top leaderboard over N:HTTP and show it. The body is
  * 1 count byte then up to 10 records of name[3] + wins (uint16 LE). */
 static void show_leaderboard(void)
@@ -1011,7 +1170,7 @@ static void show_leaderboard(void)
     clrscr();
     revers(1); cputsxy(13, 0, " LEADERBOARD "); revers(0);
 
-    if (network_init() != FN_ERR_OK ||
+    if (!net_present() || network_init() != FN_ERR_OK ||
         network_open(g_top_url, 4 /* HTTP GET */, 0) != FN_ERR_OK) {
         cputsxy(2, 4, "Could not reach the server.");
         cputsxy(2, 6, "Needs FujiNet and the Ur server's");
@@ -1055,7 +1214,7 @@ static void show_leaderboard(void)
     wait_action();
     atari_mode4_board();
 }
-#endif /* !UR_A5200 (leaderboard) */
+#endif /* UR_NET (leaderboard) */
 
 /* Run a local game to completion and show the result. ai1 = player 1 (Dark) is
  * the computer; otherwise hot-seat. */
@@ -1069,8 +1228,8 @@ static void run_and_show(bool ai1)
     if (ai1) {
         if (winner == 0) {              /* you beat the computer: record it */
             g_wins++;
-#ifndef UR_A5200
-            profile_save();             /* persisted to the FujiNet appkey (A8) */
+#ifdef UR_NET
+            profile_save();             /* persisted to the FujiNet appkey */
 #endif
         }
         show_result(winner == 0 ? " YOU WIN! " : " YOU LOSE ");
@@ -1096,7 +1255,7 @@ int main(void)
     atari_quiet_sio();          /* no OS SIO "drive" drone during FujiNet polling */
     music_start();              /* the Hurrian Hymn plays throughout (OPTION toggles it) */
 
-#ifndef UR_A5200
+#ifdef UR_NET
     profile_load();             /* name/wins/host from the FujiNet appkey, if any */
     lobby_host_from_appkey();   /* launched from the lobby? use its server host */
     build_urls();               /* N: URLs from the resolved host */
@@ -1106,18 +1265,20 @@ int main(void)
         do {
             key = title_screen();
             if (key == '4')      show_instructions();
-#ifndef UR_A5200
+#ifdef UR_NET
             else if (key == '5') enter_name();
             else if (key == '6') show_leaderboard();
+#ifndef UR_A5200
             else if (key == '7') enter_host();
 #endif
+#endif
         } while (key == '4'
-#ifndef UR_A5200
+#ifdef UR_NET
                  || key == '5' || key == '6' || key == '7'
 #endif
                 );
 
-#ifndef UR_A5200
+#ifdef UR_NET
         if (key == '3') {
             if (online_game())  /* bailed out of waiting -> play the computer */
                 run_and_show(true);
